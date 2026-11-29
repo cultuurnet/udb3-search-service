@@ -1737,14 +1737,32 @@ final class OfferSearchControllerTest extends TestCase
 
     /**
      * @test
+     * @dataProvider providesParametersRefusedWhenGroupingByPlace
      */
-    public function it_rejects_grouping_by_production_when_grouping_events_by_place(): void
-    {
-        $request = $this->getSearchRequestWithQueryParameters(['groupBy' => 'productionId']);
+    public function it_refuses_parameters_that_have_no_effect_when_grouping_events_by_place(
+        string $parameter,
+        mixed $value
+    ): void {
+        $request = $this->getSearchRequestWithQueryParameters([$parameter => $value]);
 
         $this->expectException(UnsupportedParameterValue::class);
+        $this->expectExceptionMessage(
+            'The "' . $parameter . '" parameter is not supported when grouping events by place.'
+        );
 
         $this->controller->eventsGroupedByPlace(new ApiRequest($request));
+    }
+
+    public function providesParametersRefusedWhenGroupingByPlace(): array
+    {
+        return [
+            'groupBy' => ['groupBy', 'productionId'],
+            'sort' => ['sort', ['created' => 'asc']],
+            'facets' => ['facets', ['regions']],
+            'embed' => ['embed', 'true'],
+            'embedUitpasPrices' => ['embedUitpasPrices', 'true'],
+            'embedCalendarSummaries' => ['embedCalendarSummaries', ['md-text']],
+        ];
     }
 
     private function getSearchRequestWithQueryParameters(array $queryParameters): ServerRequestInterface

@@ -104,5 +104,5 @@ The response is the same paged collection as `/events`, with places as members.
 
 - **Counts can be slightly off.** Each shard sends its own top list and Elasticsearch merges them. A place just below the cut-off on one shard can end up with a count that is a bit too low.
 - **`totalItems` is exact up to about 3000 places.** A cardinality aggregation is exact below its default precision threshold of 3000 and an estimate above it.
-- **Grouping by production is refused.** `groupBy=productionId` only merges events in a result list. It would not change the counts, so the endpoint rejects it.
-- **Sort and facets have no effect.** The places are always sorted by their number of events.
+- **Some parameters are refused.** `groupBy`, `sort`, `facets`, `embed`, `embedUitpasPrices` and `embedCalendarSummaries` only shape a list of events or add facets, and the response has neither. A request with one of them gets a 404. `groupBy=productionId` would also leave the counts unchanged.
+- **The places are always sorted by their number of events.**

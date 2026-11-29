@@ -38,6 +38,15 @@ use Psr\Http\Message\ResponseInterface;
  */
 final class OfferSearchController
 {
+    private const PARAMETERS_REFUSED_WHEN_GROUPING_BY_PLACE = [
+        'groupBy',
+        'sort',
+        'facets',
+        'embed',
+        'embedUitpasPrices',
+        'embedCalendarSummaries',
+    ];
+
     private OfferQueryBuilderInterface $queryBuilder;
 
     private OfferRequestParserInterface $requestParser;
@@ -127,10 +136,14 @@ final class OfferSearchController
             $request->getQueryParamsKeys()
         );
 
-        // Collapsing on production only changes the hits, not the aggregation, so the counts per place would still
-        // count every event while the caller expects productions.
-        if ($request->hasQueryParam('groupBy')) {
-            throw new UnsupportedParameterValue('The "groupBy" parameter is not supported when grouping events by place.');
+        // These parameters only shape a list of events or add facets. The response has neither, so the client would
+        // not get what it asked for. Grouping by production would also leave the counts per place unchanged.
+        foreach (self::PARAMETERS_REFUSED_WHEN_GROUPING_BY_PLACE as $parameter) {
+            if ($request->hasQueryParam($parameter)) {
+                throw new UnsupportedParameterValue(
+                    'The "' . $parameter . '" parameter is not supported when grouping events by place.'
+                );
+            }
         }
 
         $start = (new Start((int) $request->getQueryParam('start', 0)))->toInteger();
