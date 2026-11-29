@@ -6,24 +6,6 @@ The endpoint takes the same filters as `/events` and returns at most 50 places.
 
 ---
 
-## The idea in SQL
-
-If the events were in a SQL database, the whole feature would be this one statement. The Elasticsearch request below does the same.
-
-```sql
-SELECT   location_main_id, COUNT(*) AS eventCount,
-         ANY_VALUE(location_iri), ANY_VALUE(location_name), ANY_VALUE(geo)
-FROM     events
-WHERE    -- the same filters as /events
-  AND    geo IS NOT NULL                                              -- only places on the map
-  AND    location_main_id <> '00000000-0000-0000-0000-000000000000'  -- skip online events
-GROUP BY location_main_id
-ORDER BY eventCount DESC
-LIMIT    50
-```
-
----
-
 ## The field to group on
 
 Elasticsearch can only group on a field with doc values: a column with one value per document. A `text` field has no doc values, a `keyword` field has.
