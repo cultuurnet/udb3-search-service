@@ -4493,6 +4493,9 @@ final class ElasticSearchOfferQueryBuilderTest extends AbstractElasticSearchQuer
                                 ],
                             ],
                         ],
+                        'totalPlaces' => [
+                            'cardinality' => ['field' => 'location.mainId.keyword'],
+                        ],
                     ],
                 ],
             ],

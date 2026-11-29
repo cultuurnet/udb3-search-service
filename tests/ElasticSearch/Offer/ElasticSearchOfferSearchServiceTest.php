@@ -235,12 +235,13 @@ final class ElasticSearchOfferSearchServiceTest extends TestCase
                             $this->placeBucket('b', null, 4),
                         ],
                     ],
+                    'totalPlaces' => ['value' => 2],
                 ],
             ],
         ]);
 
         $expected = new EventsGroupedByPlace(
-            12,
+            2,
             new PlaceEventCount('https://io.uitdatabank.be/place/a', ['nl' => 'Het Depot'], 50.88, 4.7, 8),
             new PlaceEventCount('https://io.uitdatabank.be/place/b', [], 50.88, 4.7, 4)
         );

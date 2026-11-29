@@ -56,7 +56,8 @@ final class ElasticSearchOfferSearchService implements OfferSearchServiceInterfa
 
         $response = $this->executeQuery($queryBuilder->build(), $parameters);
 
-        $buckets = $response['aggregations'][ElasticSearchOfferQueryBuilder::EVENTS_GROUPED_BY_PLACE]['places']['buckets'] ?? [];
+        $aggregation = $response['aggregations'][ElasticSearchOfferQueryBuilder::EVENTS_GROUPED_BY_PLACE] ?? [];
+        $buckets = $aggregation['places']['buckets'] ?? [];
 
         $places = array_map(
             static function (array $bucket): PlaceEventCount {
@@ -73,6 +74,6 @@ final class ElasticSearchOfferSearchService implements OfferSearchServiceInterfa
             $buckets
         );
 
-        return new EventsGroupedByPlace((int) $response['hits']['total']['value'], ...$places);
+        return new EventsGroupedByPlace((int) ($aggregation['totalPlaces']['value'] ?? 0), ...$places);
     }
 }

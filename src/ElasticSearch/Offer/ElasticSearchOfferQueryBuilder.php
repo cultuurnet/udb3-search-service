@@ -637,6 +637,7 @@ final class ElasticSearchOfferQueryBuilder extends AbstractElasticSearchQueryBui
                             ),
                         ]
                     ),
+                    'totalPlaces' => new CardinalityAggregation(field: 'location.mainId.keyword'),
                 ]
             )
         );

@@ -9,6 +9,7 @@ use CultuurNet\UDB3\Search\Country;
 use CultuurNet\UDB3\Search\Creator;
 use CultuurNet\UDB3\Search\ElasticSearch\Offer\ElasticSearchOfferQueryBuilder;
 use CultuurNet\UDB3\Search\Http\Authentication\Consumer;
+use CultuurNet\UDB3\Search\Http\Hydra\PagedCollection;
 use CultuurNet\UDB3\Search\Http\Offer\RequestParser\OfferRequestParserInterface;
 use CultuurNet\UDB3\Search\Http\Parameters\OfferSupportedParameters;
 use CultuurNet\UDB3\Search\Http\Parameters\ParameterBagInterface;
@@ -37,8 +38,6 @@ use Psr\Http\Message\ResponseInterface;
  */
 final class OfferSearchController
 {
-    private const NUMBER_OF_PLACES = 50;
-
     private OfferQueryBuilderInterface $queryBuilder;
 
     private OfferRequestParserInterface $requestParser;
@@ -134,11 +133,22 @@ final class OfferSearchController
             throw new UnsupportedParameterValue('The "groupBy" parameter is not supported when grouping events by place.');
         }
 
-        $queryBuilder = $this->createQueryBuilder($request)->withGroupByPlace(self::NUMBER_OF_PLACES);
+        $start = (new Start((int) $request->getQueryParam('start', 0)))->toInteger();
+        $limit = (new Limit((int) $request->getQueryParam('limit', 30)))->toInteger();
 
-        return ResponseFactory::jsonLd(
-            $this->searchService->groupEventsByPlace($queryBuilder)->jsonSerialize()
+        // A terms aggregation has no offset, so it returns every place up to the end of the page and the places
+        // before the page are dropped here.
+        $queryBuilder = $this->createQueryBuilder($request)->withGroupByPlace($start + $limit);
+        $eventsGroupedByPlace = $this->searchService->groupEventsByPlace($queryBuilder);
+
+        $pagedCollection = new PagedCollection(
+            (int) floor($start / $limit) + 1,
+            $limit,
+            array_slice($eventsGroupedByPlace->places, $start),
+            $eventsGroupedByPlace->totalPlaces
         );
+
+        return ResponseFactory::jsonLd($pagedCollection->jsonSerialize());
     }
 
     private function createQueryBuilder(ApiRequest $request): OfferQueryBuilderInterface
