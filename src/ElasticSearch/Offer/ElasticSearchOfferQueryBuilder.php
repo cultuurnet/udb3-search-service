@@ -53,7 +53,7 @@ use CultuurNet\UDB3\Search\ElasticSearch\DSL\Sort\NestedFieldSort;
 final class ElasticSearchOfferQueryBuilder extends AbstractElasticSearchQueryBuilder implements
     OfferQueryBuilderInterface
 {
-    public const PLACE_EVENT_COUNTS = 'placeEventCounts';
+    public const EVENTS_GROUPED_BY_PLACE = 'eventsGroupedByPlace';
 
     // Online events are linked to this nil place, which has no address.
     private const NIL_LOCATION_ID = '00000000-0000-0000-0000-000000000000';
@@ -611,7 +611,7 @@ final class ElasticSearchOfferQueryBuilder extends AbstractElasticSearchQueryBui
         );
     }
 
-    public function withPlaceEventCounts(int $numberOfPlaces): self
+    public function withGroupByPlace(int $numberOfPlaces): self
     {
         $c = $this->getClone();
 
@@ -619,7 +619,7 @@ final class ElasticSearchOfferQueryBuilder extends AbstractElasticSearchQueryBui
         $c->search->setSize(0);
 
         $c->search->addAggregation(
-            name: self::PLACE_EVENT_COUNTS,
+            name: self::EVENTS_GROUPED_BY_PLACE,
             // A place without coordinates can't be shown on the map, so it must not take one of the places.
             aggregation: new FilterAggregation(
                 filter: new ExistsQuery('geo_point'),

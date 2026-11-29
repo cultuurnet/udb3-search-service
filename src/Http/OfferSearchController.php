@@ -122,7 +122,7 @@ final class OfferSearchController
         return ResponseFactory::jsonLd($jsonArray);
     }
 
-    public function placeEventCounts(ApiRequest $request): ResponseInterface
+    public function eventsGroupedByPlace(ApiRequest $request): ResponseInterface
     {
         $this->offerParameterWhiteList->guardAgainstUnsupportedParameters(
             $request->getQueryParamsKeys()
@@ -131,13 +131,13 @@ final class OfferSearchController
         // Collapsing on production only changes the hits, not the aggregation, so the counts per place would still
         // count every event while the caller expects productions.
         if ($request->hasQueryParam('groupBy')) {
-            throw new UnsupportedParameterValue('The "groupBy" parameter is not supported when counting events per place.');
+            throw new UnsupportedParameterValue('The "groupBy" parameter is not supported when grouping events by place.');
         }
 
-        $queryBuilder = $this->createQueryBuilder($request)->withPlaceEventCounts(self::NUMBER_OF_PLACES);
+        $queryBuilder = $this->createQueryBuilder($request)->withGroupByPlace(self::NUMBER_OF_PLACES);
 
         return ResponseFactory::jsonLd(
-            $this->searchService->countEventsPerPlace($queryBuilder)->jsonSerialize()
+            $this->searchService->groupEventsByPlace($queryBuilder)->jsonSerialize()
         );
     }
 

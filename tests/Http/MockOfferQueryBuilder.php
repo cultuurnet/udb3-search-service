@@ -541,10 +541,10 @@ final class MockOfferQueryBuilder implements OfferQueryBuilderInterface
         return $c;
     }
 
-    public function withPlaceEventCounts(int $numberOfPlaces): self
+    public function withGroupByPlace(int $numberOfPlaces): self
     {
         $c = clone $this;
-        $c->mockQuery['placeEventCounts'] = $numberOfPlaces;
+        $c->mockQuery['eventsGroupedByPlace'] = $numberOfPlaces;
         return $c;
     }
 

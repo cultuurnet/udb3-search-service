@@ -1,6 +1,6 @@
-# Events per place
+# Events grouped by place
 
-This document describes how `GET /events/places` finds the places with the most events. A map uses it to show those places with the number of events on each.
+This document describes how `GET /events/grouped-by-place` finds the places with the most events. A map uses it to show those places with the number of events on each.
 
 The endpoint takes the same filters as `/events` and returns at most 50 places.
 
@@ -43,7 +43,7 @@ Read the request from the outside in. Each layer works on what the layer around 
 | Layer | Name | What it does |
 |---|---|---|
 | Query | | The `/events` filters. `size: 0`, because only the summary is needed. |
-| Filter aggregation | `placeEventCounts` | Keeps the events with a `geo_point`. A place without coordinates can't be shown on the map, so it must not take one of the 50 spots. |
+| Filter aggregation | `eventsGroupedByPlace` | Keeps the events with a `geo_point`. A place without coordinates can't be shown on the map, so it must not take one of the 50 spots. |
 | Terms aggregation | `places` | Puts every event in the bucket of its place, counts the bucket (`doc_count`) and keeps the 50 biggest. `exclude` skips the dummy place that online events point to. |
 | Top hits | `place` | Returns one event per bucket, cut down to the place URL, name and coordinates. Every event carries a copy of its place, so any event will do. |
 
@@ -53,7 +53,7 @@ Read the request from the outside in. Each layer works on what the layer around 
   "track_total_hits": true,
   "query": { "…": "the /events filters" },
   "aggregations": {
-    "placeEventCounts": {
+    "eventsGroupedByPlace": {
       "filter": { "exists": { "field": "geo_point" } },
       "aggregations": {
         "places": {

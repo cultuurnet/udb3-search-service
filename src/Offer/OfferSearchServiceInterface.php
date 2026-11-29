@@ -10,5 +10,5 @@ interface OfferSearchServiceInterface
 {
     public function search(OfferQueryBuilderInterface $queryBuilder): PagedResultSet;
 
-    public function countEventsPerPlace(OfferQueryBuilderInterface $queryBuilder): PlaceEventCounts;
+    public function groupEventsByPlace(OfferQueryBuilderInterface $queryBuilder): EventsGroupedByPlace;
 }

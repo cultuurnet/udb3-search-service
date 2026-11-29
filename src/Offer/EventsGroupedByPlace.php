@@ -6,7 +6,7 @@ namespace CultuurNet\UDB3\Search\Offer;
 
 use JsonSerializable;
 
-final class PlaceEventCounts implements JsonSerializable
+final class EventsGroupedByPlace implements JsonSerializable
 {
     /**
      * @var PlaceEventCount[]

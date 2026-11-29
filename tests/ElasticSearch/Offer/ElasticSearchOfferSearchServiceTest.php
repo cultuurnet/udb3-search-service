@@ -8,7 +8,7 @@ use CultuurNet\UDB3\Search\ElasticSearch\Aggregation\NullAggregationTransformer;
 use CultuurNet\UDB3\Search\ElasticSearch\ElasticSearchPagedResultSetFactory;
 use CultuurNet\UDB3\Search\Limit;
 use CultuurNet\UDB3\Search\Offer\PlaceEventCount;
-use CultuurNet\UDB3\Search\Offer\PlaceEventCounts;
+use CultuurNet\UDB3\Search\Offer\EventsGroupedByPlace;
 use CultuurNet\UDB3\Search\PagedResultSet;
 use CultuurNet\UDB3\Search\ReadModel\JsonDocument;
 use CultuurNet\UDB3\Search\Start;
@@ -217,9 +217,9 @@ final class ElasticSearchOfferSearchServiceTest extends TestCase
     /**
      * @test
      */
-    public function it_counts_events_per_place(): void
+    public function it_groups_events_by_place(): void
     {
-        $queryBuilder = (new ElasticSearchOfferQueryBuilder())->withPlaceEventCounts(50);
+        $queryBuilder = (new ElasticSearchOfferQueryBuilder())->withGroupByPlace(50);
 
         $this->client->method('search')->willReturn([
             'hits' => [
@@ -227,7 +227,7 @@ final class ElasticSearchOfferSearchServiceTest extends TestCase
                 'hits' => [],
             ],
             'aggregations' => [
-                'placeEventCounts' => [
+                'eventsGroupedByPlace' => [
                     'doc_count' => 12,
                     'places' => [
                         'buckets' => [
@@ -239,13 +239,13 @@ final class ElasticSearchOfferSearchServiceTest extends TestCase
             ],
         ]);
 
-        $expected = new PlaceEventCounts(
+        $expected = new EventsGroupedByPlace(
             12,
             new PlaceEventCount('https://io.uitdatabank.be/place/a', ['nl' => 'Het Depot'], 50.88, 4.7, 8),
             new PlaceEventCount('https://io.uitdatabank.be/place/b', [], 50.88, 4.7, 4)
         );
 
-        $this->assertEquals($expected, $this->singleTypeService->countEventsPerPlace($queryBuilder));
+        $this->assertEquals($expected, $this->singleTypeService->groupEventsByPlace($queryBuilder));
     }
 
     private function placeBucket(string $placeId, ?array $name, int $eventCount): array

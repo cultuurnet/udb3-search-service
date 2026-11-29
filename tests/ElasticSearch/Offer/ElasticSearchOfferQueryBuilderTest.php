@@ -4463,7 +4463,7 @@ final class ElasticSearchOfferQueryBuilderTest extends AbstractElasticSearchQuer
      */
     public function it_should_build_a_query_that_counts_events_per_place(): void
     {
-        $builder = (new ElasticSearchOfferQueryBuilder())->withPlaceEventCounts(50);
+        $builder = (new ElasticSearchOfferQueryBuilder())->withGroupByPlace(50);
 
         $expectedQueryArray = [
             '_source' => ['@id', '@type', 'originalEncodedJsonLd', 'regions', 'typicalAgeRange', 'birthdateRange'],
@@ -4473,7 +4473,7 @@ final class ElasticSearchOfferQueryBuilderTest extends AbstractElasticSearchQuer
                 'match_all' => (object)[],
             ],
             'aggregations' => [
-                'placeEventCounts' => [
+                'eventsGroupedByPlace' => [
                     'filter' => [
                         'exists' => ['field' => 'geo_point'],
                     ],

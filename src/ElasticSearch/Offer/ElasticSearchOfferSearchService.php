@@ -10,7 +10,7 @@ use CultuurNet\UDB3\Search\ElasticSearch\HasElasticSearchClient;
 use CultuurNet\UDB3\Search\Offer\OfferQueryBuilderInterface;
 use CultuurNet\UDB3\Search\Offer\OfferSearchServiceInterface;
 use CultuurNet\UDB3\Search\Offer\PlaceEventCount;
-use CultuurNet\UDB3\Search\Offer\PlaceEventCounts;
+use CultuurNet\UDB3\Search\Offer\EventsGroupedByPlace;
 use CultuurNet\UDB3\Search\PagedResultSet;
 use CultuurNet\UDB3\Search\ElasticSearch\Client\ElasticSearchClient;
 
@@ -47,7 +47,7 @@ final class ElasticSearchOfferSearchService implements OfferSearchServiceInterfa
         );
     }
 
-    public function countEventsPerPlace(OfferQueryBuilderInterface $queryBuilder): PlaceEventCounts
+    public function groupEventsByPlace(OfferQueryBuilderInterface $queryBuilder): EventsGroupedByPlace
     {
         $parameters = [];
         if ($queryBuilder instanceof AbstractElasticSearchQueryBuilder) {
@@ -56,7 +56,7 @@ final class ElasticSearchOfferSearchService implements OfferSearchServiceInterfa
 
         $response = $this->executeQuery($queryBuilder->build(), $parameters);
 
-        $buckets = $response['aggregations'][ElasticSearchOfferQueryBuilder::PLACE_EVENT_COUNTS]['places']['buckets'] ?? [];
+        $buckets = $response['aggregations'][ElasticSearchOfferQueryBuilder::EVENTS_GROUPED_BY_PLACE]['places']['buckets'] ?? [];
 
         $places = array_map(
             static function (array $bucket): PlaceEventCount {
@@ -73,6 +73,6 @@ final class ElasticSearchOfferSearchService implements OfferSearchServiceInterfa
             $buckets
         );
 
-        return new PlaceEventCounts((int) $response['hits']['total']['value'], ...$places);
+        return new EventsGroupedByPlace((int) $response['hits']['total']['value'], ...$places);
     }
 }
