@@ -44,12 +44,6 @@
         "symfony/translation-contracts": "^3.0",
         "tuupola/cors-middleware": "^1.1"
     },
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/cultuurnet/calendar-summary-v3"
-        }
-    ],
     "require-dev": {
         "phpstan/phpstan": "^2.2",
         "phpunit/phpunit": "^9.6",
