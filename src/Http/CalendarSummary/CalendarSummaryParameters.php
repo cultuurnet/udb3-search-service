@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace CultuurNet\UDB3\Search\Http\CalendarSummary;
 
-use CultuurNet\UDB3\Search\CalendarSummary\Locales;
+use CultuurNet\CalendarSummaryV3\Locales;
 use CultuurNet\UDB3\Search\Http\ApiRequestInterface;
 use CultuurNet\UDB3\Search\Offer\CalendarSummaryFormat;
 use CultuurNet\UDB3\Search\UnsupportedParameterValue;
