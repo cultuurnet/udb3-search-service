@@ -3,9 +3,9 @@
 See the  docs/calendar-indexing.md for the information about the calendar indexing.
 See docs/location-suggestions.md for the index behind `/location-suggestions`.
 
-The calendar summary (`src/CalendarSummary`, formerly the `calendar-summary-v3` library) is
-documented in `docs/calendar-summary/`. Follow its `formatting-rules.md` when
-changing a summary.
+The calendar summaries come from the `cultuurnet/calendar-summary-v3` library. Change how a summary
+looks in that repo, following its `docs/formatting-rules.md`. The endpoint and the embedded summaries
+are documented in docs/calendar-summary.md.
 
 ## Running tests and tooling
 
