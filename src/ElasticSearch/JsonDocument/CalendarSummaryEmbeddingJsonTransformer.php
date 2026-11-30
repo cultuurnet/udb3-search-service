@@ -7,7 +7,6 @@ namespace CultuurNet\UDB3\Search\ElasticSearch\JsonDocument;
 use CultuurNet\CalendarSummaryV3\CalendarFormatterInterface;
 use CultuurNet\CalendarSummaryV3\CalendarHTMLFormatter;
 use CultuurNet\CalendarSummaryV3\CalendarPlainTextFormatter;
-use CultuurNet\CalendarSummaryV3\Locales;
 use CultuurNet\CalendarSummaryV3\Offer\Offer;
 use CultuurNet\UDB3\Search\JsonDocument\JsonTransformer;
 use CultuurNet\UDB3\Search\Offer\CalendarSummaryFormat;
@@ -15,12 +14,17 @@ use CultuurNet\UDB3\Search\UnsupportedParameterValue;
 
 final class CalendarSummaryEmbeddingJsonTransformer implements JsonTransformer
 {
+    private const LOCALES = [
+        'nl_BE',
+        'fr_BE',
+        'de',
+        'en',
+    ];
+
     /**
      * @var CalendarSummaryFormat[]
      */
     private array $calendarSummaryFormats = [];
-
-    private bool $hidePast = true;
 
     public function __construct(CalendarSummaryFormat ...$calendarSummaryFormats)
     {
@@ -29,13 +33,6 @@ final class CalendarSummaryEmbeddingJsonTransformer implements JsonTransformer
             $key = $calendarSummaryFormat->getFormat() . '-' . $calendarSummaryFormat->getType();
             $this->calendarSummaryFormats[$key] = $calendarSummaryFormat;
         }
-    }
-
-    public function withHidePast(bool $hidePast): self
-    {
-        $clone = clone $this;
-        $clone->hidePast = $hidePast;
-        return $clone;
     }
 
     public function transform(array $original, array $draft = []): array
@@ -68,10 +65,10 @@ final class CalendarSummaryEmbeddingJsonTransformer implements JsonTransformer
     {
         $calendarSummaries = [];
 
-        foreach (Locales::BY_LANGUAGE as $language => $locale) {
+        foreach (self::LOCALES as $locale) {
             $calendarFormatter = $this->getCalendarFormatterByTypeAndLocale($calendarSummaryFormat->getType(), $locale);
 
-            $calendarSummaries[$language][$calendarSummaryFormat->getType()] = [
+            $calendarSummaries[substr($locale, 0, 2)][$calendarSummaryFormat->getType()] = [
                 $calendarSummaryFormat->getFormat() => trim(
                     $calendarFormatter->format(
                         $offer,
@@ -88,9 +85,9 @@ final class CalendarSummaryEmbeddingJsonTransformer implements JsonTransformer
     {
         switch ($calendarSummaryType) {
             case 'text':
-                return new CalendarPlainTextFormatter($locale, $this->hidePast, 'Europe/Brussels');
+                return new CalendarPlainTextFormatter($locale, true, 'Europe/Brussels');
             case 'html':
-                return new CalendarHTMLFormatter($locale, $this->hidePast, 'Europe/Brussels');
+                return new CalendarHTMLFormatter($locale, true, 'Europe/Brussels');
             default:
                 throw new UnsupportedParameterValue(
                     $calendarSummaryType . ' is not a supported calendar summary type'
