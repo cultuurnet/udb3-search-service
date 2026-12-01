@@ -4,9 +4,9 @@ See the  docs/calendar-indexing.md for the information about the calendar indexi
 See docs/location-suggestions.md for the index behind `/location-suggestions`.
 See docs/events-grouped-by-place.md for how `/events/grouped-by-place` counts the events per place.
 
-The calendar summary (`src/CalendarSummary`, formerly the `calendar-summary-v3` library) is
-documented in `docs/calendar-summary/`. Follow its `formatting-rules.md` when
-changing a summary.
+The calendar summaries come from the `cultuurnet/calendar-summary-v3` library. Change how a summary
+looks in that repo, following its `docs/formatting-rules.md`. The summaries embedded in search
+results are documented in docs/calendar-summary.md.
 
 ## Running tests and tooling
 
