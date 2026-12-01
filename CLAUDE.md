@@ -2,6 +2,7 @@
 
 See the  docs/calendar-indexing.md for the information about the calendar indexing.
 See docs/location-suggestions.md for the index behind `/location-suggestions`.
+See docs/events-grouped-by-place.md for how `/events/grouped-by-place` counts the events per place.
 
 The calendar summaries come from the `cultuurnet/calendar-summary-v3` library. Change how a summary
 looks in that repo, following its `docs/formatting-rules.md`. The summaries embedded in search
