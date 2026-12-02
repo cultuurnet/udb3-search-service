@@ -33,6 +33,11 @@ final readonly class PlaceDocuments
             return null;
         }
 
+        // Search API leaves out duplicates by default (isDuplicate=false), so only the canonical place is suggested.
+        if (isset($place['duplicateOf'])) {
+            return null;
+        }
+
         // Without coordinates there is nothing to filter on.
         $latitude = $place['geo']['latitude'] ?? null;
         $longitude = $place['geo']['longitude'] ?? null;

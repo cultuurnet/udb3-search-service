@@ -74,7 +74,7 @@ Where it doesn't line up:
 
 ### From UiTdatabank places
 
-Only places Search API 3 returns by default are suggested: `workflowStatus` `APPROVED` or `READY_FOR_VALIDATION`, with coordinates, and with an address in Belgium. The document id is `place:<uuid>`.
+Only places Search API 3 returns by default are suggested: `workflowStatus` `APPROVED` or `READY_FOR_VALIDATION`, not a duplicate of another place (`duplicateOf`), with coordinates, and with an address in Belgium. The document id is `place:<uuid>`.
 
 | Field | From |
 |---|---|
