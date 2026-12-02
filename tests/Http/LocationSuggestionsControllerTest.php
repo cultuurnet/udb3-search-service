@@ -43,7 +43,7 @@ final class LocationSuggestionsControllerTest extends TestCase
                                 'bool' => [
                                     'must' => [['match_bool_prefix' => ['search_text' => ['query' => 'lentedreef leuv', 'operator' => 'and']]]],
                                     'should' => [['match' => ['name' => ['query' => 'lentedreef leuv', 'boost' => 10]]]],
-                                    'filter' => [['terms' => ['type' => ['street']]]],
+                                    'filter' => [['terms' => ['type' => ['street', 'municipality', 'submunicipality']]]],
                                 ],
                             ],
                             'field_value_factor' => ['field' => 'address_count', 'modifier' => 'log1p', 'factor' => 0.5, 'missing' => 1],
@@ -68,7 +68,6 @@ final class LocationSuggestionsControllerTest extends TestCase
                 [
                     'type' => 'street',
                     'label' => 'Lentedreef, 3010 Kessel-Lo',
-                    'geo' => ['latitude' => 50.88943, 'longitude' => 4.72002],
                     'searchFilter' => ['coordinates' => '50.88943,4.72002'],
                 ],
             ]],
@@ -103,11 +102,69 @@ final class LocationSuggestionsControllerTest extends TestCase
     public function provideSearchTexts(): array
     {
         return [
-            'street being typed' => ['lentedreef', 'match_bool_prefix', ['street']],
-            'house number at the end' => ['lentedreef 2', 'match', ['street', 'address']],
-            'house number with a letter' => ['kerkstraat 12a', 'match', ['street', 'address']],
-            'city after the house number' => ['kerkstraat 12 gen', 'match_bool_prefix', ['street', 'address']],
+            'street being typed' => ['lentedreef', 'match_bool_prefix', ['street', 'municipality', 'submunicipality']],
+            'house number at the end' => ['lentedreef 2', 'match', ['street', 'submunicipality', 'address']],
+            'house number with a letter' => ['kerkstraat 12a', 'match', ['street', 'submunicipality', 'address']],
+            'city after the house number' => ['kerkstraat 12 gen', 'match_bool_prefix', ['street', 'submunicipality', 'address']],
+            'postal code' => ['3010', 'match_bool_prefix', ['submunicipality']],
+            'postal code being typed' => ['30', 'match_bool_prefix', ['submunicipality']],
         ];
+    }
+
+    /**
+     * @test
+     */
+    public function it_gives_a_municipality_its_region_as_search_filter(): void
+    {
+        $this->client->method('search')->willReturn(['hits' => ['hits' => [
+            ['_source' => [
+                'type' => 'municipality',
+                'label' => 'Leuven',
+                'regions' => ['nis-24062'],
+                'location' => ['lat' => 50.87959, 'lon' => 4.70093],
+            ]],
+        ]]]);
+
+        $response = ($this->controller)($this->request('leuven'));
+
+        $this->assertSame(
+            ['member' => [
+                [
+                    'type' => 'municipality',
+                    'label' => 'Leuven',
+                    'searchFilter' => ['regions' => ['nis-24062']],
+                ],
+            ]],
+            Json::decodeAssociatively((string) $response->getBody())
+        );
+    }
+
+    /**
+     * @test
+     */
+    public function it_shows_a_sub_municipality_as_a_municipality_with_its_region_as_search_filter(): void
+    {
+        $this->client->method('search')->willReturn(['hits' => ['hits' => [
+            ['_source' => [
+                'type' => 'submunicipality',
+                'label' => 'Kessel-Lo (3010)',
+                'regions' => ['nis-24062C'],
+                'location' => ['lat' => 50.88943, 'lon' => 4.72002],
+            ]],
+        ]]]);
+
+        $response = ($this->controller)($this->request('3010'));
+
+        $this->assertSame(
+            ['member' => [
+                [
+                    'type' => 'municipality',
+                    'label' => 'Kessel-Lo (3010)',
+                    'searchFilter' => ['regions' => ['nis-24062C']],
+                ],
+            ]],
+            Json::decodeAssociatively((string) $response->getBody())
+        );
     }
 
     /**
