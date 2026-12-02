@@ -31,6 +31,22 @@ Every suggestion also has `type`, `label` and `geo`.
 
 The CSV has no sub-municipality id. `postname` belongs to the postcode, so one row of 9050 says `Gentbrugge/Ledeberg` and doesn't tell which of the two the address is in. That is why sub-municipalities come from the region list and have no address count.
 
+### Indexing
+
+`location-suggestions:index-openaddress` builds a new index and moves the alias to it. It reads the CSVs passed as arguments. Without arguments it reads the CSVs listed in `elasticsearch.location_suggestions_index.openaddress_files`. Relative paths, in config and as arguments, start from the folder the command runs in. With neither, the command stops before it creates an index. When a file can't be read, or the CSVs give no documents at all, the new index is deleted and the alias stays where it is.
+
+```php
+'location_suggestions_index' => [
+    'prefix' => 'location_suggestions_v',
+    'read_alias' => 'location_suggestions_read',
+    'openaddress_files' => [
+        'data/openaddress-bevlg.csv',
+        'data/openaddress-bewal.csv',
+        'data/openaddress-bebru.csv',
+    ],
+],
+```
+
 ---
 
 ## The analyzer
