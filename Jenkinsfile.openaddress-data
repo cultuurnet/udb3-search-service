@@ -1,0 +1,184 @@
+pipeline {
+    options {
+        disableRestartFromStage()
+    }
+
+    agent none
+
+    environment {
+        PIPELINE_VERSION = util.pipelineVersion()
+        REPOSITORY_NAME  = 'uitdatabank-openaddress-data'
+    }
+
+    stages {
+        stage('Pre build') {
+            steps {
+                setBuildDisplayName to: env.PIPELINE_VERSION
+                sendBuildNotification()
+            }
+        }
+
+        stage('Setup and build') {
+            agent {
+                docker {
+                    image 'base_images/ruby:2.7'
+                    reuseNode true
+                }
+            }
+            environment {
+                GIT_SHORT_COMMIT = util.shortCommitRef()
+                ARTIFACT_VERSION = "${env.PIPELINE_VERSION}" + '+sha.' + "${env.GIT_SHORT_COMMIT}"
+            }
+            steps {
+                sh label: 'Install rubygems', script: 'bundle install --deployment'
+                sh label: 'Build binaries', script: 'bundle exec rake openaddress-data:build'
+                sh label: 'Build artifact', script: "bundle exec rake openaddress-data:build_artifact ARTIFACT_VERSION=${env.ARTIFACT_VERSION}"
+                archiveArtifacts artifacts: "pkg/*${env.ARTIFACT_VERSION}*.deb", onlyIfSuccessful: true
+            }
+            post {
+                cleanup {
+                    cleanWs()
+                }
+            }
+        }
+
+        stage('Upload artifact') {
+            agent any
+            options { skipDefaultCheckout() }
+            steps {
+                copyArtifacts filter: 'pkg/*.deb', projectName: env.JOB_NAME, flatten: true, selector: specific(env.BUILD_NUMBER)
+                uploadAptlyArtifacts artifacts: '*.deb', repository: env.REPOSITORY_NAME
+                createAptlySnapshot name: "${env.REPOSITORY_NAME}-${env.PIPELINE_VERSION}", repository: env.REPOSITORY_NAME
+            }
+            post {
+                cleanup {
+                    cleanWs()
+                }
+            }
+        }
+
+        stage('Deploy to development') {
+            agent any
+            options { skipDefaultCheckout() }
+            environment {
+                APPLICATION_ENVIRONMENT = 'development'
+            }
+            steps {
+                publishAptlySnapshot snapshotName: "${env.REPOSITORY_NAME}-${env.PIPELINE_VERSION}", publishTarget: "${env.REPOSITORY_NAME}-${env.APPLICATION_ENVIRONMENT}", distributions: 'noble'
+            }
+        }
+
+        stage('Deploy to acceptance') {
+            agent any
+            options { skipDefaultCheckout() }
+            environment {
+                APPLICATION_ENVIRONMENT = 'acceptance'
+            }
+            steps {
+                publishAptlySnapshot snapshotName: "${env.REPOSITORY_NAME}-${env.PIPELINE_VERSION}", publishTarget: "${env.REPOSITORY_NAME}-${env.APPLICATION_ENVIRONMENT}", distributions: 'noble'
+                triggerDeployment nodeName: 'uitdatabank-search-docker-acc01'
+            }
+            post {
+                always {
+                    sendBuildNotification to: '#upw-ops', message: "Pipeline <${env.RUN_DISPLAY_URL}|${util.getJobDisplayName()} [${currentBuild.displayName}]>: deployed to *${env.APPLICATION_ENVIRONMENT}*"
+                }
+            }
+        }
+
+        stage('Deploy to testing') {
+            input { message "Deploy to Testing?" }
+            agent any
+            options { skipDefaultCheckout() }
+            environment {
+                APPLICATION_ENVIRONMENT = 'testing'
+            }
+
+            stages {
+                stage('Publish snapshot') {
+                    steps {
+                        publishAptlySnapshot snapshotName: "${env.REPOSITORY_NAME}-${env.PIPELINE_VERSION}", publishTarget: "${env.JOB_NAME}-${env.APPLICATION_ENVIRONMENT}", distributions: 'noble'
+                    }
+                }
+                stage('Deploy') {
+                    parallel {
+                        stage('Deploy to first node') {
+                            steps {
+                                triggerDeployment nodeName: 'uitdatabank-search-docker-test01'
+                            }
+                        }
+                        stage('Deploy to second node') {
+                            steps {
+                                triggerDeployment nodeName: 'uitdatabank-search-docker-test02'
+                            }
+                        }
+                    }
+                }
+            }
+            post {
+                always {
+                    sendBuildNotification to: '#upw-ops', message: "Pipeline <${env.RUN_DISPLAY_URL}|${util.getJobDisplayName()} [${currentBuild.displayName}]>: deployed to *${env.APPLICATION_ENVIRONMENT}*"
+                }
+            }
+        }
+
+        stage('Deploy to production') {
+            input { message "Deploy to Production?" }
+            agent any
+            options { skipDefaultCheckout() }
+            environment {
+                APPLICATION_ENVIRONMENT = 'production'
+            }
+
+            stages {
+                stage('Publish snapshot') {
+                    steps {
+                        publishAptlySnapshot snapshotName: "${env.REPOSITORY_NAME}-${env.PIPELINE_VERSION}", publishTarget: "${env.REPOSITORY_NAME}-${env.APPLICATION_ENVIRONMENT}", distributions: 'noble'
+                    }
+                }
+                stage('Deploy') {
+                    parallel {
+                        stage('Deploy to first node') {
+                            steps {
+                                triggerDeployment nodeName: 'uitdatabank-search-docker-prod05'
+                            }
+                        }
+                        stage('Deploy to second node') {
+                            steps {
+                                triggerDeployment nodeName: 'uitdatabank-search-docker-prod06'
+                            }
+                        }
+                    }
+                }
+            }
+            post {
+                always {
+                    sendBuildNotification to: '#upw-ops', message: "Pipeline <${env.RUN_DISPLAY_URL}|${util.getJobDisplayName()} [${currentBuild.displayName}]>: deployed to *${env.APPLICATION_ENVIRONMENT}*"
+                }
+                cleanup {
+                    cleanupAptlySnapshots repository: env.REPOSITORY_NAME
+                }
+            }
+        }
+
+        stage('Tag release') {
+            options { skipDefaultCheckout() }
+
+            agent any
+            steps {
+                copyArtifacts filter: 'pkg/*.deb', projectName: env.JOB_NAME, flatten: true, selector: specific(env.BUILD_NUMBER)
+                tagRelease commitHash: artifact.metadata(artifactFilter: '*.deb', field: 'git-ref')
+            }
+            post {
+                cleanup {
+                    cleanWs()
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            sendBuildNotification()
+        }
+    }
+}
