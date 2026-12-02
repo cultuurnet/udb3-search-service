@@ -35,7 +35,7 @@ final class IndexOpenAddressCommand extends AbstractElasticSearchCommand
             ->addArgument(
                 'files',
                 InputArgument::IS_ARRAY,
-                'The OpenAddress CSV files, for example openaddress-bevlg.csv openaddress-bewal.csv openaddress-bebru.csv. Without files, the command reads the files listed in elasticsearch.location_suggestions_index.openaddress_files'
+                'The OpenAddress CSV files, for example openaddress-bevlg.csv openaddress-bewal.csv openaddress-bebru.csv. Without files, the command reads the files listed in elasticsearch.location_suggestions_index.openaddress_files. If both are undefined, nothing happens.'
             );
     }
 
