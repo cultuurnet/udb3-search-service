@@ -39,6 +39,8 @@ use CultuurNet\UDB3\Search\Offer\Age;
 use CultuurNet\UDB3\Search\Offer\AudienceType;
 use CultuurNet\UDB3\Search\Offer\CalendarType;
 use CultuurNet\UDB3\Search\Offer\Cdbid;
+use CultuurNet\UDB3\Search\Offer\PlaceEventCount;
+use CultuurNet\UDB3\Search\Offer\EventsGroupedByPlace;
 use CultuurNet\UDB3\Search\Offer\FacetName;
 use CultuurNet\UDB3\Search\Offer\OfferQueryBuilderInterface;
 use CultuurNet\UDB3\Search\Offer\OfferSearchServiceInterface;
@@ -1625,6 +1627,142 @@ final class OfferSearchControllerTest extends TestCase
                 ]),
             ])
         );
+    }
+
+    /**
+     * @test
+     */
+    public function it_groups_events_by_place_with_the_search_filters(): void
+    {
+        $request = $this->getSearchRequestWithQueryParameters([
+            'locationId' => '652ab95e-fdff-41ce-8894-1b29dce0d230',
+            'disableDefaultFilters' => true,
+            'start' => 20,
+            'limit' => 10,
+        ]);
+
+        $expectedQueryBuilder = $this->queryBuilder
+            ->withLocationCdbIdFilter(new Cdbid('652ab95e-fdff-41ce-8894-1b29dce0d230'))
+            ->withGroupByPlace(30);
+
+        $this->searchService->expects($this->once())
+            ->method('groupEventsByPlace')
+            ->with(
+                $this->callback(
+                    function (OfferQueryBuilderInterface $actualQueryBuilder) use ($expectedQueryBuilder): bool {
+                        $this->assertEquals($expectedQueryBuilder->build(), $actualQueryBuilder->build());
+                        return true;
+                    }
+                )
+            )
+            ->willReturn(
+                new EventsGroupedByPlace(
+                    31,
+                    ...array_merge(
+                        array_fill(0, 20, new PlaceEventCount('https://io.uitdatabank.be/place/skipped', [], 50.0, 4.0, 9)),
+                        [new PlaceEventCount('https://io.uitdatabank.be/place/a', [], 50.88, 4.7, 8)]
+                    )
+                )
+            );
+
+        $response = $this->controller->eventsGroupedByPlace(new ApiRequest($request));
+
+        $this->assertEquals(
+            [
+                '@context' => 'http://www.w3.org/ns/hydra/context.jsonld',
+                '@type' => 'PagedCollection',
+                'itemsPerPage' => 10,
+                'totalItems' => 31,
+                'member' => [
+                    [
+                        '@id' => 'https://io.uitdatabank.be/place/a',
+                        'name' => [],
+                        'geo' => ['latitude' => 50.88, 'longitude' => 4.7],
+                        'eventCount' => 8,
+                    ],
+                ],
+            ],
+            Json::decodeAssociatively((string) $response->getBody())
+        );
+        $this->assertStringContainsString('"name":{}', (string) $response->getBody());
+    }
+
+    /**
+     * @test
+     * @dataProvider providesDefaultLimits
+     */
+    public function it_groups_events_by_place_with_the_default_limit(array $parameters): void
+    {
+        $request = $this->getSearchRequestWithQueryParameters(['disableDefaultFilters' => true] + $parameters);
+
+        $expectedQueryBuilder = $this->queryBuilder->withGroupByPlace(30);
+
+        $this->searchService->expects($this->once())
+            ->method('groupEventsByPlace')
+            ->with(
+                $this->callback(
+                    function (OfferQueryBuilderInterface $actualQueryBuilder) use ($expectedQueryBuilder): bool {
+                        $this->assertEquals($expectedQueryBuilder->build(), $actualQueryBuilder->build());
+                        return true;
+                    }
+                )
+            )
+            ->willReturn(new EventsGroupedByPlace(0));
+
+        $response = $this->controller->eventsGroupedByPlace(new ApiRequest($request));
+
+        $this->assertSame(30, Json::decodeAssociatively((string) $response->getBody())['itemsPerPage']);
+    }
+
+    public function providesDefaultLimits(): array
+    {
+        return [
+            'no limit' => [[]],
+            'limit zero' => [['limit' => 0]],
+        ];
+    }
+
+    /**
+     * @test
+     */
+    public function it_rejects_a_limit_above_the_maximum_when_grouping_events_by_place(): void
+    {
+        $request = $this->getSearchRequestWithQueryParameters(['limit' => 2001]);
+
+        $this->expectException(UnsupportedParameterValue::class);
+        $this->expectExceptionMessage('The "limit" parameter should be between 0 and 2000');
+
+        $this->controller->eventsGroupedByPlace(new ApiRequest($request));
+    }
+
+    /**
+     * @test
+     * @dataProvider providesParametersRefusedWhenGroupingByPlace
+     */
+    public function it_refuses_parameters_that_have_no_effect_when_grouping_events_by_place(
+        string $parameter,
+        mixed $value
+    ): void {
+        $request = $this->getSearchRequestWithQueryParameters([$parameter => $value]);
+
+        $this->expectException(UnsupportedParameterValue::class);
+        $this->expectExceptionMessage(
+            'The "' . $parameter . '" parameter is not supported when grouping events by place.'
+        );
+
+        $this->controller->eventsGroupedByPlace(new ApiRequest($request));
+    }
+
+    public function providesParametersRefusedWhenGroupingByPlace(): array
+    {
+        return [
+            'groupBy' => ['groupBy', 'productionId'],
+            'sort' => ['sort', ['created' => 'asc']],
+            'facets' => ['facets', ['regions']],
+            'embed' => ['embed', 'true'],
+            'embedUitpasPrices' => ['embedUitpasPrices', 'true'],
+            'embedCalendarSummaries' => ['embedCalendarSummaries', ['md-text']],
+        ];
     }
 
     private function getSearchRequestWithQueryParameters(array $queryParameters): ServerRequestInterface
