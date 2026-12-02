@@ -196,7 +196,8 @@ final class CommandServiceProvider extends BaseServiceProvider
                 SchemaVersions::locationSuggestions(),
                 $this->parameter('elasticsearch.location_suggestions_index.read_alias'),
                 $this->parameter('elasticsearch.number_of_shards'),
-                $this->parameter('elasticsearch.number_of_replicas')
+                $this->parameter('elasticsearch.number_of_replicas'),
+                $this->parameter('elasticsearch.location_suggestions_index.openaddress_files') ?? []
             )
         );
 
