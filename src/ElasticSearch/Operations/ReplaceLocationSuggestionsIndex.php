@@ -21,8 +21,8 @@ final class ReplaceLocationSuggestionsIndex extends AbstractElasticSearchOperati
         string $indexPattern,
         string $alias,
         iterable $documents,
-        int $numberOfShards,
-        int $numberOfReplicas
+        ?int $numberOfShards = null,
+        ?int $numberOfReplicas = null
     ): void {
         $this->createIndex($indexName, $numberOfShards, $numberOfReplicas);
 
@@ -45,12 +45,17 @@ final class ReplaceLocationSuggestionsIndex extends AbstractElasticSearchOperati
         $this->deleteOtherIndices($indexPattern, $indexName);
     }
 
-    private function createIndex(string $indexName, int $numberOfShards, int $numberOfReplicas): void
+    private function createIndex(string $indexName, ?int $numberOfShards, ?int $numberOfReplicas): void
     {
         // Analyzers can only be set when an index is created, so the whole mapping file is the request body.
         $body = Json::decodeAssociatively(FileReader::read(__DIR__ . '/json/mapping_location_suggestions.json'));
-        $body['settings']['number_of_shards'] = $numberOfShards;
-        $body['settings']['number_of_replicas'] = $numberOfReplicas;
+        // Only the docker config sets these. Elsewhere Elasticsearch uses its defaults, like CreateIndex does.
+        if ($numberOfShards !== null) {
+            $body['settings']['number_of_shards'] = $numberOfShards;
+        }
+        if ($numberOfReplicas !== null) {
+            $body['settings']['number_of_replicas'] = $numberOfReplicas;
+        }
 
         $this->client->indices()->create(['index' => $indexName, 'body' => $body]);
         $this->logger->info("Created index {$indexName}.");
