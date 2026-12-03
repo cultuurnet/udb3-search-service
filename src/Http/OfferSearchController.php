@@ -9,6 +9,7 @@ use CultuurNet\UDB3\Search\Country;
 use CultuurNet\UDB3\Search\Creator;
 use CultuurNet\UDB3\Search\ElasticSearch\Offer\ElasticSearchOfferQueryBuilder;
 use CultuurNet\UDB3\Search\Http\Authentication\Consumer;
+use CultuurNet\UDB3\Search\Http\Hydra\PagedCollection;
 use CultuurNet\UDB3\Search\Http\Offer\RequestParser\OfferRequestParserInterface;
 use CultuurNet\UDB3\Search\Http\Parameters\OfferSupportedParameters;
 use CultuurNet\UDB3\Search\Http\Parameters\ParameterBagInterface;
@@ -27,6 +28,7 @@ use CultuurNet\UDB3\Search\PriceInfo\Price;
 use CultuurNet\UDB3\Search\QueryStringFactory;
 use CultuurNet\UDB3\Search\Region\RegionId;
 use CultuurNet\UDB3\Search\Start;
+use CultuurNet\UDB3\Search\UnsupportedParameterValue;
 use Psr\Http\Message\ResponseInterface;
 
 /**
@@ -36,6 +38,15 @@ use Psr\Http\Message\ResponseInterface;
  */
 final class OfferSearchController
 {
+    private const PARAMETERS_REFUSED_WHEN_GROUPING_BY_PLACE = [
+        'groupBy',
+        'sort',
+        'facets',
+        'embed',
+        'embedUitpasPrices',
+        'embedCalendarSummaries',
+    ];
+
     private OfferQueryBuilderInterface $queryBuilder;
 
     private OfferRequestParserInterface $requestParser;
@@ -80,7 +91,82 @@ final class OfferSearchController
         $start = new Start((int) $request->getQueryParam('start', 0));
         $limit = new Limit((int) $request->getQueryParam('limit', 30));
 
-        $queryBuilder = $this->queryBuilder->withStartAndLimit($start, $limit);
+        $queryBuilder = $this->createQueryBuilder($request)->withStartAndLimit($start, $limit);
+
+        $parameterBag = $request->getQueryParameterBag();
+
+        $facets = $this->getFacetsFromQuery($parameterBag, 'facets');
+        foreach ($facets as $facet) {
+            $queryBuilder = $queryBuilder->withFacet($facet);
+        }
+        $resultSet = $this->searchService->search($queryBuilder);
+
+        $calendarSummaries = array_map(
+            static fn (string $parameter): CalendarSummaryFormat => CalendarSummaryFormat::fromCombinedParameter($parameter),
+            $parameterBag->getArrayFromParameter('embedCalendarSummaries')
+        );
+
+        $resultTransformer = ResultTransformerFactory::create(
+            (bool) $parameterBag->getBooleanFromParameter('embed'),
+            (bool) $parameterBag->getBooleanFromParameter('embedUitpasPrices'),
+            ...$calendarSummaries
+        );
+
+        $pagedCollection = PagedCollectionFactory::fromPagedResultSet(
+            $resultTransformer,
+            $resultSet,
+            $start->toInteger(),
+            $limit->toInteger()
+        );
+
+        $jsonArray = $pagedCollection->jsonSerialize();
+
+        foreach ($resultSet->getFacets() as $facetFilter) {
+            // Singular "facet" to be consistent with "member" in Hydra
+            // PagedCollection.
+            $jsonArray['facet'][$facetFilter->getKey()] = $this->facetTreeNormalizer->normalize($facetFilter);
+        }
+
+        return ResponseFactory::jsonLd($jsonArray);
+    }
+
+    public function eventsGroupedByPlace(ApiRequest $request): ResponseInterface
+    {
+        $this->offerParameterWhiteList->guardAgainstUnsupportedParameters(
+            $request->getQueryParamsKeys()
+        );
+
+        // These parameters only shape a list of events or add facets. The response has neither, so the client would
+        // not get what it asked for. Grouping by production would also leave the counts per place unchanged.
+        foreach (self::PARAMETERS_REFUSED_WHEN_GROUPING_BY_PLACE as $parameter) {
+            if ($request->hasQueryParam($parameter)) {
+                throw new UnsupportedParameterValue(
+                    'The "' . $parameter . '" parameter is not supported when grouping events by place.'
+                );
+            }
+        }
+
+        $start = (new Start((int) $request->getQueryParam('start', 0)))->toInteger();
+        $limit = (new Limit((int) $request->getQueryParam('limit', 30)))->toInteger();
+
+        // A terms aggregation has no offset, so it returns every place up to the end of the page and the places
+        // before the page are dropped here.
+        $queryBuilder = $this->createQueryBuilder($request)->withGroupByPlace($start + $limit);
+        $eventsGroupedByPlace = $this->searchService->groupEventsByPlace($queryBuilder);
+
+        $pagedCollection = new PagedCollection(
+            (int) floor($start / $limit) + 1,
+            $limit,
+            array_slice($eventsGroupedByPlace->places, $start),
+            $eventsGroupedByPlace->totalPlaces
+        );
+
+        return ResponseFactory::jsonLd($pagedCollection->jsonSerialize());
+    }
+
+    private function createQueryBuilder(ApiRequest $request): OfferQueryBuilderInterface
+    {
+        $queryBuilder = $this->queryBuilder;
 
         if ($this->consumer->getId() && $queryBuilder instanceof ElasticSearchOfferQueryBuilder) {
             $queryBuilder = $queryBuilder->withShardPreference('consumer_' . $this->consumer->getId());
@@ -263,39 +349,7 @@ final class OfferSearchController
             $queryBuilder = $queryBuilder->withOrganizerLabelFilter($organizerLabel);
         }
 
-        $facets = $this->getFacetsFromQuery($parameterBag, 'facets');
-        foreach ($facets as $facet) {
-            $queryBuilder = $queryBuilder->withFacet($facet);
-        }
-        $resultSet = $this->searchService->search($queryBuilder);
-
-        $calendarSummaries = array_map(
-            static fn (string $parameter): CalendarSummaryFormat => CalendarSummaryFormat::fromCombinedParameter($parameter),
-            $parameterBag->getArrayFromParameter('embedCalendarSummaries')
-        );
-
-        $resultTransformer = ResultTransformerFactory::create(
-            (bool) $parameterBag->getBooleanFromParameter('embed'),
-            (bool) $parameterBag->getBooleanFromParameter('embedUitpasPrices'),
-            ...$calendarSummaries
-        );
-
-        $pagedCollection = PagedCollectionFactory::fromPagedResultSet(
-            $resultTransformer,
-            $resultSet,
-            $start->toInteger(),
-            $limit->toInteger()
-        );
-
-        $jsonArray = $pagedCollection->jsonSerialize();
-
-        foreach ($resultSet->getFacets() as $facetFilter) {
-            // Singular "facet" to be consistent with "member" in Hydra
-            // PagedCollection.
-            $jsonArray['facet'][$facetFilter->getKey()] = $this->facetTreeNormalizer->normalize($facetFilter);
-        }
-
-        return ResponseFactory::jsonLd($jsonArray);
+        return $queryBuilder;
     }
 
     /**

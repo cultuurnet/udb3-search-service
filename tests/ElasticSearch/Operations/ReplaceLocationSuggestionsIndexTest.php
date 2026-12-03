@@ -97,4 +97,20 @@ final class ReplaceLocationSuggestionsIndexTest extends AbstractOperationTestCas
 
         $this->operation->run('new_index', 'addresses_*', 'alias', ['street:1' => ['type' => 'street']], 1, 0);
     }
+
+    /**
+     * @test
+     */
+    public function it_deletes_the_new_index_and_leaves_the_alias_when_there_are_no_documents(): void
+    {
+        $this->indices->expects($this->once())
+            ->method('delete')
+            ->with(['index' => 'new_index']);
+
+        $this->indices->expects($this->never())->method('updateAliases');
+
+        $this->expectExceptionMessage('No documents to index, so alias stays on the live index.');
+
+        $this->operation->run('new_index', 'location_*', 'alias', [], 1, 0);
+    }
 }

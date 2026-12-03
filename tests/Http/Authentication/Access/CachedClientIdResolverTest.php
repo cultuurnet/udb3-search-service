@@ -55,4 +55,19 @@ final class CachedClientIdResolverTest extends TestCase
 
         $this->assertTrue($this->cachedClientIdResolver->hasSapiAccess('my_active_client_id'));
     }
+
+    /**
+     * @test
+     */
+    public function it_passes_a_client_id_with_reserved_cache_characters_to_the_decoratee(): void
+    {
+        $this->clientIdResolver->expects($this->once())
+            ->method('hasSapiAccess')
+            ->with('https://client/x')
+            ->willThrowException(new InvalidClient());
+
+        $this->expectException(InvalidClient::class);
+
+        $this->cachedClientIdResolver->hasSapiAccess('https://client/x');
+    }
 }
