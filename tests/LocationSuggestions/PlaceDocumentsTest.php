@@ -86,6 +86,16 @@ final class PlaceDocumentsTest extends TestCase
 
     /**
      * @test
+     */
+    public function it_does_not_suggest_a_duplicate_place(): void
+    {
+        $this->assertNull($this->placeDocuments->create(self::place([
+            'duplicateOf' => 'https://io.uitdatabank.be/places/7d3a6e4b-1b2c-4f5e-8a9b-0c1d2e3f4a5b',
+        ])));
+    }
+
+    /**
+     * @test
      * @dataProvider provideUnsuggestedPlaces
      */
     public function it_does_not_suggest_a_place_it_cannot_filter_on(array $override): void

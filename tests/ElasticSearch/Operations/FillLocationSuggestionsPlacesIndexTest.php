@@ -131,6 +131,34 @@ final class FillLocationSuggestionsPlacesIndexTest extends AbstractOperationTest
     }
 
     /**
+     * @test
+     */
+    public function it_leaves_the_number_of_shards_and_replicas_to_elasticsearch_when_they_are_not_configured(): void
+    {
+        $this->indices->method('exists')->willReturn(false);
+        $this->indices->expects($this->once())
+            ->method('create')
+            ->with($this->callback(
+                fn (array $params): bool => !isset($params['body']['settings']['number_of_shards'])
+                    && !isset($params['body']['settings']['number_of_replicas'])
+                    && isset($params['body']['settings']['analysis'])
+            ));
+        $this->indices->method('get')->willReturn([]);
+        $this->client->method('search')->willReturn(['_scroll_id' => 'scroll-1', 'hits' => ['hits' => []]]);
+
+        $this->operation->run(
+            'places_new',
+            'places_*',
+            'read',
+            'places_write',
+            'udb3_core',
+            new PlaceDocuments(new MunicipalityRegions([])),
+            null,
+            null
+        );
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private static function place(string $workflowStatus): array
