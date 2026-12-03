@@ -22,7 +22,9 @@ final class IndexOpenAddressCommand extends AbstractElasticSearchCommand
         private readonly string $alias,
         private readonly int $numberOfShards,
         private readonly int $numberOfReplicas,
-        private readonly MunicipalityRegions $municipalityRegions
+        private readonly MunicipalityRegions $municipalityRegions,
+        /** @var list<string> */
+        private readonly array $configuredFiles
     ) {
         parent::__construct($client);
     }
@@ -34,20 +36,28 @@ final class IndexOpenAddressCommand extends AbstractElasticSearchCommand
             ->setDescription('Indexes the BeST OpenAddress CSV files into a new location suggestions address index and replaces the previous address index in the alias with it.')
             ->addArgument(
                 'files',
-                InputArgument::REQUIRED | InputArgument::IS_ARRAY,
-                'The OpenAddress CSV files, for example openaddress-bevlg.csv openaddress-bewal.csv openaddress-bebru.csv'
+                InputArgument::IS_ARRAY,
+                'The OpenAddress CSV files, for example openaddress-bevlg.csv openaddress-bewal.csv openaddress-bebru.csv. Without files, the command reads the files listed in elasticsearch.location_suggestions_index.openaddress_files. If both are undefined, nothing happens.'
             );
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
+        $logger = $this->getLogger($output);
+
         /** @var list<string> $files */
-        $files = $input->getArgument('files');
+        $files = $input->getArgument('files') ?: $this->configuredFiles;
+
+        if ($files === []) {
+            $logger->error('Pass the OpenAddress CSV files as arguments, or list them in elasticsearch.location_suggestions_index.openaddress_files.');
+            return self::FAILURE;
+        }
+
+        $logger->info('Indexing ' . implode(', ', $files) . '.');
 
         // The date keeps a re-index with an unchanged mapping apart from the live index.
         $indexName = LocationSuggestionsIndices::ADDRESSES_PREFIX . $this->schemaVersion . '_' . date('YmdHis');
 
-        $logger = $this->getLogger($output);
         $operation = new ReplaceLocationSuggestionsIndex($this->getElasticSearchClient(), $logger);
         $operation->run(
             $indexName,

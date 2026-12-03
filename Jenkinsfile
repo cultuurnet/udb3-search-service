@@ -53,7 +53,7 @@ pipeline {
                             }
                             steps {
                                 sh label: 'Install rubygems', script: 'bundle install --deployment'
-                                sh label: 'Build artifact', script: "bundle exec rake build_artifact ARTIFACT_VERSION=${env.ARTIFACT_VERSION}"
+                                sh label: 'Build artifact', script: "bundle exec rake uitdatabank-search-api:build_artifact ARTIFACT_VERSION=${env.ARTIFACT_VERSION}"
                                 archiveArtifacts artifacts: "pkg/*${env.ARTIFACT_VERSION}*.deb", onlyIfSuccessful: true
                             }
                         }

@@ -197,7 +197,8 @@ final class CommandServiceProvider extends BaseServiceProvider
                 $this->parameter('elasticsearch.location_suggestions_index.read_alias'),
                 $this->parameter('elasticsearch.number_of_shards'),
                 $this->parameter('elasticsearch.number_of_replicas'),
-                new MunicipalityRegions($this->parameter('facet_mapping_regions'))
+                new MunicipalityRegions($this->parameter('facet_mapping_regions')),
+                $this->parameter('elasticsearch.location_suggestions_index.openaddress_files') ?? []
             )
         );
 

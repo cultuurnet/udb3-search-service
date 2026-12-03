@@ -28,6 +28,10 @@ final class ReplaceLocationSuggestionsIndex extends AbstractElasticSearchOperati
 
         try {
             $sent = $this->indexDocuments($indexName, $documents);
+            // A CSV with only a header, or only filtered-out rows, gives no documents, and the live index must not be replaced by an empty one.
+            if ($sent === 0) {
+                throw new RuntimeException("No documents to index, so {$alias} stays on the live index.");
+            }
             $this->assertAllDocumentsAreIndexed($indexName, $sent);
         } catch (Throwable $e) {
             $this->client->indices()->delete(['index' => $indexName]);
