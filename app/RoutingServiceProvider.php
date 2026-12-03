@@ -148,6 +148,10 @@ final class RoutingServiceProvider extends BaseServiceProvider
                 $router->post('/events/', ['event_controller', '__invoke']);
                 $router->options('/events/', $optionsResponse);
 
+                $router->get('/events/grouped-by-place', ['event_controller', 'eventsGroupedByPlace']);
+                $router->post('/events/grouped-by-place', ['event_controller', 'eventsGroupedByPlace']);
+                $router->options('/events/grouped-by-place', $optionsResponse);
+
                 $router->get('/places', ['place_controller', '__invoke']);
                 $router->post('/places', ['place_controller', '__invoke']);
                 $router->options('/places', $optionsResponse);

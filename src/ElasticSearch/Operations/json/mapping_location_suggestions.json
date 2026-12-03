@@ -8,6 +8,13 @@
                     "replacement": " "
                 }
             },
+            "normalizer": {
+                "location_normalizer": {
+                    "type": "custom",
+                    "char_filter": ["location_char_filter"],
+                    "filter": ["lowercase", "asciifolding", "trim"]
+                }
+            },
             "analyzer": {
                 "location_analyzer": {
                     "type": "custom",
@@ -27,6 +34,10 @@
                 "type": "keyword",
                 "index": false
             },
+            "name": {
+                "type": "keyword",
+                "normalizer": "location_normalizer"
+            },
             "search_text": {
                 "type": "text",
                 "analyzer": "location_analyzer",
@@ -37,6 +48,13 @@
             },
             "location": {
                 "type": "geo_point"
+            },
+            "address_count": {
+                "type": "integer"
+            },
+            "regions": {
+                "type": "keyword",
+                "index": false
             }
         }
     }
