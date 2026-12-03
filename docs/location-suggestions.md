@@ -72,6 +72,21 @@ Where it doesn't line up:
 - Some postnames have no sub-municipality (Wijgmaal, Zeebrugge), and some sub-municipalities match no postname (Berendrecht-Zandvliet-Lillo, Jupille-sur-Meuse against the postname Jupille). On all of Belgium 2,561 of the 2,664 sub-municipalities match. The others are not suggested, but their streets are still found by their postname.
 - Antwerpen (`nis-11002-Z`) has seven postal codes. All of them are in its `name` and `search_text`, the label shows the first: `Antwerpen (2000)`.
 
+### Indexing
+
+`location-suggestions:index-openaddress` builds a new index and moves the alias to it. It reads the CSVs passed as arguments. Without arguments it reads the CSVs listed in `elasticsearch.location_suggestions_index.openaddress_files`. Relative paths, in config and as arguments, start from the folder the command runs in. With neither, the command stops before it creates an index. When a file can't be read, or the CSVs give no documents at all, the new index is deleted and the alias stays where it is.
+
+```php
+'location_suggestions_index' => [
+    'read_alias' => 'location_suggestions_read',
+    'openaddress_files' => [
+        'data/openaddress-bevlg.csv',
+        'data/openaddress-bewal.csv',
+        'data/openaddress-bebru.csv',
+    ],
+],
+```
+
 ### From UiTdatabank places
 
 Only places Search API 3 returns by default are suggested: `workflowStatus` `APPROVED` or `READY_FOR_VALIDATION`, not a duplicate of another place (`duplicateOf`), with coordinates, and with an address in Belgium. The document id is `place:<uuid>`.
