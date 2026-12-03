@@ -65,6 +65,25 @@ final class ReplaceLocationSuggestionsIndexTest extends AbstractOperationTestCas
     /**
      * @test
      */
+    public function it_leaves_the_number_of_shards_and_replicas_to_elasticsearch_when_they_are_not_configured(): void
+    {
+        $this->indices->expects($this->once())
+            ->method('create')
+            ->with($this->callback(
+                fn (array $params): bool => !isset($params['body']['settings']['number_of_shards'])
+                    && !isset($params['body']['settings']['number_of_replicas'])
+                    && isset($params['body']['settings']['analysis'])
+            ));
+
+        $this->client->method('search')->willReturn(['hits' => ['total' => ['value' => 1]]]);
+        $this->indices->method('get')->willReturn([]);
+
+        $this->operation->run('new_index', 'location_*', 'alias', ['street:1' => ['type' => 'street']], null, null);
+    }
+
+    /**
+     * @test
+     */
     public function it_deletes_the_new_index_and_leaves_the_alias_when_indexing_fails(): void
     {
         $this->client->method('bulk')->willThrowException(new \RuntimeException('Bulk failed'));

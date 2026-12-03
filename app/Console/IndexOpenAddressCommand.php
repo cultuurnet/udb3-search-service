@@ -20,8 +20,8 @@ final class IndexOpenAddressCommand extends AbstractElasticSearchCommand
         private readonly string $indexPrefix,
         private readonly string $schemaVersion,
         private readonly string $alias,
-        private readonly int $numberOfShards,
-        private readonly int $numberOfReplicas,
+        private readonly ?int $numberOfShards,
+        private readonly ?int $numberOfReplicas,
         private readonly MunicipalityRegions $municipalityRegions,
         /** @var list<string> */
         private readonly array $configuredFiles
