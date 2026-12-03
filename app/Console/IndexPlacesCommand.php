@@ -21,8 +21,8 @@ final class IndexPlacesCommand extends AbstractElasticSearchCommand
         private readonly string $schemaVersion,
         private readonly string $readAlias,
         private readonly string $placeReadIndex,
-        private readonly int $numberOfShards,
-        private readonly int $numberOfReplicas,
+        private readonly ?int $numberOfShards,
+        private readonly ?int $numberOfReplicas,
         private readonly MunicipalityRegions $municipalityRegions
     ) {
         parent::__construct($client);
