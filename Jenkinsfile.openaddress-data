@@ -74,9 +74,26 @@ pipeline {
             environment {
                 APPLICATION_ENVIRONMENT = 'acceptance'
             }
-            steps {
-                publishAptlySnapshot snapshotName: "${env.REPOSITORY_NAME}-${env.PIPELINE_VERSION}", publishTarget: "${env.REPOSITORY_NAME}-${env.APPLICATION_ENVIRONMENT}", distributions: 'noble'
-                triggerDeployment nodeName: 'uitdatabank-search-docker-acc01'
+            stages {
+                stage('Publish snapshot') {
+                    steps {
+                        publishAptlySnapshot snapshotName: "${env.REPOSITORY_NAME}-${env.PIPELINE_VERSION}", publishTarget: "${env.REPOSITORY_NAME}-${env.APPLICATION_ENVIRONMENT}", distributions: 'noble'
+                    }
+                }
+                stage('Deploy') {
+                    parallel {
+                        stage('Deploy to first node') {
+                            steps {
+                                triggerDeployment nodeName: 'uitdatabank-search-docker-acc01'
+                            }
+                        }
+                        stage('Deploy to second node') {
+                            steps {
+                                triggerDeployment nodeName: 'uitdatabank-search-docker-acc02'
+                            }
+                        }
+                    }
+                }
             }
             post {
                 always {
@@ -86,7 +103,6 @@ pipeline {
         }
 
         stage('Deploy to testing') {
-            input { message "Deploy to Testing?" }
             agent any
             options { skipDefaultCheckout() }
             environment {
@@ -122,7 +138,6 @@ pipeline {
         }
 
         stage('Deploy to production') {
-            input { message "Deploy to Production?" }
             agent any
             options { skipDefaultCheckout() }
             environment {
