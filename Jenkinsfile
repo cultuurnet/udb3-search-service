@@ -235,16 +235,6 @@ pipeline {
                 }
                 stage('Deploy') {
                     parallel {
-                        stage('Deploy to first ElasticSearch 8 node') {
-                            steps {
-                                triggerDeployment nodeName: 'uitdatabank-search-prod03'
-                            }
-                        }
-                        stage('Deploy to second ElasticSearch 8 node') {
-                            steps {
-                                triggerDeployment nodeName: 'uitdatabank-search-prod04'
-                            }
-                        }
                         stage('Deploy to first ElasticSearch 8 node (docker)') {
                             steps {
                                 triggerDeployment nodeName: 'uitdatabank-search-docker-prod05'
