@@ -36,6 +36,13 @@ final class FillLocationSuggestionsPlacesIndex extends AbstractElasticSearchOper
         $sent = $this->indexPlaces($indexName, $sourceIndex, $placeDocuments);
         $this->logger->info("Sent {$sent} places to {$indexName}.");
 
+        // An empty search index, like on a new environment, must not replace the live places. The read alias stays
+        // where it is, so the next run, also with --skip-if-schema-unchanged, fills this index again.
+        if ($sent === 0) {
+            $this->logger->warning("No places found in {$sourceIndex}, so {$readAlias} stays where it is.");
+            return;
+        }
+
         $this->moveAlias($readAlias, $indexName, $indexPattern, false);
         $this->deleteOtherIndices($indexPattern, $indexName);
     }

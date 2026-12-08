@@ -115,11 +115,51 @@ final class FillLocationSuggestionsPlacesIndexTest extends AbstractOperationTest
             [['index' => 'read'], ['addresses_live' => [], 'places_live' => []]],
             [['index' => 'places_*'], ['places_live' => []]],
         ]);
-        $this->client->method('search')->willReturn(['_scroll_id' => 'scroll-1', 'hits' => ['hits' => []]]);
+        $this->client->method('search')->willReturn([
+            '_scroll_id' => 'scroll-1',
+            'hits' => ['hits' => [
+                ['_id' => 'public', '_source' => ['originalEncodedJsonLd' => Json::encode(self::place('APPROVED'))]],
+            ]],
+        ]);
+        $this->client->method('scroll')->willReturn(['_scroll_id' => 'scroll-1', 'hits' => ['hits' => []]]);
+        $this->indices->expects($this->exactly(2))->method('updateAliases');
         $this->indices->expects($this->never())->method('delete');
 
         $this->operation->run(
             'places_live',
+            'places_*',
+            'read',
+            'places_write',
+            'udb3_core',
+            new PlaceDocuments(new MunicipalityRegions([])),
+            1,
+            0
+        );
+    }
+
+    /**
+     * @test
+     */
+    public function it_keeps_the_read_alias_where_it_is_when_there_are_no_places(): void
+    {
+        $this->indices->method('exists')->willReturn(false);
+        $this->indices->method('get')->willReturnMap([
+            [['index' => 'places_write'], ['places_live' => []]],
+            [['index' => 'read'], ['addresses_live' => [], 'places_live' => []]],
+            [['index' => 'places_*'], ['places_live' => [], 'places_new' => []]],
+        ]);
+        $this->client->method('search')->willReturn(['_scroll_id' => 'scroll-1', 'hits' => ['hits' => []]]);
+
+        $this->indices->expects($this->once())
+            ->method('updateAliases')
+            ->with(['body' => ['actions' => [
+                ['remove' => ['index' => 'places_live', 'alias' => 'places_write']],
+                ['add' => ['index' => 'places_new', 'alias' => 'places_write', 'is_write_index' => true]],
+            ]]]);
+        $this->indices->expects($this->never())->method('delete');
+
+        $this->operation->run(
+            'places_new',
             'places_*',
             'read',
             'places_write',

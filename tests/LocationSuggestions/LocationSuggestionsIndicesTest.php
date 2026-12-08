@@ -31,4 +31,5 @@ final class LocationSuggestionsIndicesTest extends TestCase
             'no index' => [[], false],
         ];
     }
+
 }

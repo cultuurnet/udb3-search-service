@@ -24,6 +24,11 @@ final readonly class LocationSuggestionsIndices
         return self::ADDRESSES_PREFIX . $schemaVersion . '_';
     }
 
+    public static function placesPrefixForSchema(string $schemaVersion): string
+    {
+        return self::PLACES_PREFIX . $schemaVersion . '_';
+    }
+
     /**
      * @param string[] $indexNames
      */
