@@ -53,21 +53,21 @@ final class IndexOpenAddressCommand extends AbstractElasticSearchCommand
     {
         $logger = $this->getLogger($output);
 
-        // Checked before the files, so a deploy without a mapping change doesn't need the CSVs on the node.
+        /** @var list<string> $files */
+        $files = $input->getArgument('files') ?: $this->configuredFiles;
+
+        // Checked before the skip, so a deploy also fails on a missing file list and not only once the mapping changes.
+        if ($files === []) {
+            $logger->error('Pass the OpenAddress CSV files as arguments, or list them in elasticsearch.location_suggestions_index.openaddress_files.');
+            return self::FAILURE;
+        }
+
         if ($input->getOption('skip-if-schema-unchanged')) {
             $liveIndexNames = (new GetIndexNamesFromAlias($this->getElasticSearchClient(), $logger))->run($this->alias);
             if (LocationSuggestionsIndices::containsAddressesIndexForSchema($liveIndexNames, $this->schemaVersion)) {
                 $logger->info("{$this->alias} already has an address index with the current mapping, so nothing to do.");
                 return self::SUCCESS;
             }
-        }
-
-        /** @var list<string> $files */
-        $files = $input->getArgument('files') ?: $this->configuredFiles;
-
-        if ($files === []) {
-            $logger->error('Pass the OpenAddress CSV files as arguments, or list them in elasticsearch.location_suggestions_index.openaddress_files.');
-            return self::FAILURE;
         }
 
         $logger->info('Indexing ' . implode(', ', $files) . '.');
