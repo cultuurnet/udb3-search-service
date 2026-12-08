@@ -12,4 +12,22 @@ final readonly class LocationSuggestionsIndices
 {
     // Rebuilt by every address import, which only replaces and deletes indices with this prefix.
     public const ADDRESSES_PREFIX = 'location_suggestions_addresses_v';
+
+    public static function addressesPrefixForSchema(string $schemaVersion): string
+    {
+        return self::ADDRESSES_PREFIX . $schemaVersion . '_';
+    }
+
+    /**
+     * @param string[] $indexNames
+     */
+    public static function containsAddressesIndexForSchema(array $indexNames, string $schemaVersion): bool
+    {
+        foreach ($indexNames as $indexName) {
+            if (str_starts_with($indexName, self::addressesPrefixForSchema($schemaVersion))) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

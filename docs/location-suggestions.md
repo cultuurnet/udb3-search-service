@@ -76,6 +76,8 @@ Where it doesn't line up:
 
 `location-suggestions:index-openaddress` builds a new index and moves the alias to it. It reads the CSVs passed as arguments. Without arguments it reads the CSVs listed in `elasticsearch.location_suggestions_index.openaddress_files`. Relative paths, in config and as arguments, start from the folder the command runs in. With neither, the command stops before it creates an index. When a file can't be read, or the CSVs give no documents at all, the new index is deleted and the alias stays where it is.
 
+The deploy runs the command with `--skip-if-schema-unchanged`. Then it does nothing when the alias already has an address index with the current mapping version, and it doesn't read the CSVs either. Only a change in `mapping_location_suggestions.json` changes that version. A change in how the documents are built, like a label or `search_text`, keeps it, so the old documents stay until the weekly import. Run the command without the option to rebuild right away.
+
 ```php
 'location_suggestions_index' => [
     'prefix' => 'location_suggestions_v',
