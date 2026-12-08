@@ -24,13 +24,34 @@ final readonly class LocationSuggestionsIndices
         return self::ADDRESSES_PREFIX . $schemaVersion . '_';
     }
 
+    public static function placesPrefixForSchema(string $schemaVersion): string
+    {
+        return self::PLACES_PREFIX . $schemaVersion . '_';
+    }
+
     /**
      * @param string[] $indexNames
      */
     public static function containsAddressesIndexForSchema(array $indexNames, string $schemaVersion): bool
     {
+        return self::containsIndexStartingWith($indexNames, self::addressesPrefixForSchema($schemaVersion));
+    }
+
+    /**
+     * @param string[] $indexNames
+     */
+    public static function containsPlacesIndexForSchema(array $indexNames, string $schemaVersion): bool
+    {
+        return self::containsIndexStartingWith($indexNames, self::placesPrefixForSchema($schemaVersion));
+    }
+
+    /**
+     * @param string[] $indexNames
+     */
+    private static function containsIndexStartingWith(array $indexNames, string $prefix): bool
+    {
         foreach ($indexNames as $indexName) {
-            if (str_starts_with($indexName, self::addressesPrefixForSchema($schemaVersion))) {
+            if (str_starts_with($indexName, $prefix)) {
                 return true;
             }
         }

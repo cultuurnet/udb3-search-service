@@ -38,13 +38,34 @@ final class IndexPlacesCommand extends AbstractElasticSearchCommand
                 null,
                 InputOption::VALUE_NONE,
                 'Build a new places index instead of adding the missing places to the current one, for example after a change to how a place becomes a suggestion.'
+            )
+            ->addOption(
+                'skip-if-schema-unchanged',
+                null,
+                InputOption::VALUE_NONE,
+                'Does nothing when the read alias already points to a places index with the current mapping.'
             );
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $logger = $this->getLogger($output);
-        $versionPrefix = LocationSuggestionsIndices::PLACES_PREFIX . $this->schemaVersion . '_';
+
+        if ($input->getOption('recreate') && $input->getOption('skip-if-schema-unchanged')) {
+            $logger->error('Pass either --recreate or --skip-if-schema-unchanged, not both.');
+            return self::FAILURE;
+        }
+
+        // The read alias only moves once the index is full, so a run killed halfway is not mistaken for a finished one.
+        if ($input->getOption('skip-if-schema-unchanged')) {
+            $liveIndexNames = (new GetIndexNamesFromAlias($this->getElasticSearchClient(), $logger))->run($this->readAlias);
+            if (LocationSuggestionsIndices::containsPlacesIndexForSchema($liveIndexNames, $this->schemaVersion)) {
+                $logger->info("{$this->readAlias} already has a places index with the current mapping, so nothing to do.");
+                return self::SUCCESS;
+            }
+        }
+
+        $versionPrefix = LocationSuggestionsIndices::placesPrefixForSchema($this->schemaVersion);
 
         // A mapping change gives a new version, so the current index is only reused when it has this version.
         $currentIndexNames = array_values(array_filter(

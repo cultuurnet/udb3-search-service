@@ -108,6 +108,8 @@ A place only has the locality that was typed, often a sub-municipality. When the
 
 `location-suggestions:index-places` fills the places index from the places in the search index (`udb3_core`). It reuses the current places index of this mapping version and only adds the places that are missing. `--recreate` builds a new index instead, for example after a change to how a place becomes a suggestion; the old index stays searchable until the new one is full. A mapping change gives a new version, so the command builds a new index then too.
 
+Every deploy of the search service runs it with `--skip-if-schema-unchanged`. Then it does nothing when `location_suggestions_read` already has a places index with the current mapping version. It checks the read alias and not the write alias: the read alias only moves once the index is full, so the next deploy finishes a run that was killed halfway. A change in how a place becomes a suggestion keeps the mapping version, so it needs a manual run with `--recreate`.
+
 The command first moves the write alias `location_suggestions_places_write` to the index it fills, then the read alias, and then deletes the older `location_suggestions_places_*` indices. It adds places with `create`, so a place that is already in the index is never overwritten by the older copy the fill reads.
 
 After that, every `PlaceProjectedToJSONLD` message updates the place through the write alias, next to the place in the search index. A place that is deleted, no longer public or without coordinates is removed. When the places index doesn't exist yet, the update is skipped with a warning that names the command, and `require_alias` keeps Elasticsearch from creating an index with the wrong mapping.
