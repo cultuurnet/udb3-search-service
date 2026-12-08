@@ -108,7 +108,9 @@ A place only has the locality that was typed, often a sub-municipality. When the
 
 `location-suggestions:index-places` fills the places index from the places in the search index (`udb3_core`). It reuses the current places index of this mapping version and only adds the places that are missing. `--recreate` builds a new index instead, for example after a change to how a place becomes a suggestion; the old index stays searchable until the new one is full. A mapping change gives a new version, so the command builds a new index then too.
 
-Every deploy of the search service runs it with `--skip-if-schema-unchanged`. Then it does nothing when `location_suggestions_read` already has a places index with the current mapping version. It checks the read alias and not the write alias: the read alias only moves once the index is full, so the next deploy finishes a run that was killed halfway. A change in how a place becomes a suggestion keeps the mapping version, so it needs a manual run with `--recreate`.
+Every deploy of the search service runs it with `--skip-if-schema-unchanged`. Then it does nothing when the write alias and `location_suggestions_read` point to the same places index of the current mapping version. The write alias moves before the fill and the read alias after it, so when they differ a run was killed halfway, a `--recreate` too, and the next deploy finishes it. When the search index has no places, like on a new environment, the read alias stays where it is, so the next deploy fills the index again.
+
+A change in how a place becomes a suggestion keeps the mapping version, so it needs a manual run with `--recreate`. A fill in which single places failed to index doesn't notice that either; a manual run without options adds the missing places.
 
 The command first moves the write alias `location_suggestions_places_write` to the index it fills, then the read alias, and then deletes the older `location_suggestions_places_*` indices. It adds places with `create`, so a place that is already in the index is never overwritten by the older copy the fill reads.
 

@@ -19,6 +19,7 @@ use Symfony\Component\Console\Tester\CommandTester;
 final class IndexPlacesCommandTest extends TestCase
 {
     private const CURRENT_PLACES_INDEX = 'location_suggestions_places_vcurrent_20261208120000';
+    private const RECREATED_PLACES_INDEX = 'location_suggestions_places_vcurrent_20261209120000';
     private const OLDER_PLACES_INDEX = 'location_suggestions_places_volder_20261201120000';
     private const CURRENT_ADDRESSES_INDEX = 'location_suggestions_addresses_vcurrent_20261208120000';
 
@@ -43,7 +44,7 @@ final class IndexPlacesCommandTest extends TestCase
     /**
      * @test
      */
-    public function it_skips_when_the_read_alias_has_a_places_index_with_the_current_mapping(): void
+    public function it_skips_when_both_aliases_point_to_the_same_places_index_with_the_current_mapping(): void
     {
         $this->givenTheAliasesPointTo([self::CURRENT_ADDRESSES_INDEX, self::CURRENT_PLACES_INDEX], [self::CURRENT_PLACES_INDEX]);
 
@@ -84,6 +85,18 @@ final class IndexPlacesCommandTest extends TestCase
     public function it_fills_when_only_the_write_alias_has_a_places_index_with_the_current_mapping(): void
     {
         $this->givenTheAliasesPointTo([self::CURRENT_ADDRESSES_INDEX, self::OLDER_PLACES_INDEX], [self::CURRENT_PLACES_INDEX]);
+
+        $this->expectFillToStart();
+
+        $this->commandTester->execute(['--skip-if-schema-unchanged' => true]);
+    }
+
+    /**
+     * @test
+     */
+    public function it_fills_when_a_recreate_with_the_current_mapping_was_killed_halfway(): void
+    {
+        $this->givenTheAliasesPointTo([self::CURRENT_ADDRESSES_INDEX, self::CURRENT_PLACES_INDEX], [self::RECREATED_PLACES_INDEX]);
 
         $this->expectFillToStart();
 

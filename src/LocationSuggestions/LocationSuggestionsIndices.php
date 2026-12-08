@@ -34,24 +34,8 @@ final readonly class LocationSuggestionsIndices
      */
     public static function containsAddressesIndexForSchema(array $indexNames, string $schemaVersion): bool
     {
-        return self::containsIndexStartingWith($indexNames, self::addressesPrefixForSchema($schemaVersion));
-    }
-
-    /**
-     * @param string[] $indexNames
-     */
-    public static function containsPlacesIndexForSchema(array $indexNames, string $schemaVersion): bool
-    {
-        return self::containsIndexStartingWith($indexNames, self::placesPrefixForSchema($schemaVersion));
-    }
-
-    /**
-     * @param string[] $indexNames
-     */
-    private static function containsIndexStartingWith(array $indexNames, string $prefix): bool
-    {
         foreach ($indexNames as $indexName) {
-            if (str_starts_with($indexName, $prefix)) {
+            if (str_starts_with($indexName, self::addressesPrefixForSchema($schemaVersion))) {
                 return true;
             }
         }
