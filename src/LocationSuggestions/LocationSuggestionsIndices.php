@@ -18,4 +18,22 @@ final readonly class LocationSuggestionsIndices
 
     // The live place updates write here, so they always land in the places index that is being filled or used.
     public const PLACES_WRITE_ALIAS = 'location_suggestions_places_write';
+
+    public static function addressesPrefixForSchema(string $schemaVersion): string
+    {
+        return self::ADDRESSES_PREFIX . $schemaVersion . '_';
+    }
+
+    /**
+     * @param string[] $indexNames
+     */
+    public static function containsAddressesIndexForSchema(array $indexNames, string $schemaVersion): bool
+    {
+        foreach ($indexNames as $indexName) {
+            if (str_starts_with($indexName, self::addressesPrefixForSchema($schemaVersion))) {
+                return true;
+            }
+        }
+        return false;
+    }
 }
