@@ -11,7 +11,8 @@ use Psr\Http\Message\ResponseInterface;
 
 final readonly class LocationSuggestionsController
 {
-    private const NUMBER_OF_SUGGESTIONS = 10;
+    private const DEFAULT_NUMBER_OF_SUGGESTIONS = 10;
+    private const MAX_NUMBER_OF_SUGGESTIONS = 50;
     private const EXACT_NAME_BOOST = 10;
 
     public function __construct(
@@ -28,6 +29,7 @@ final readonly class LocationSuggestionsController
         }
 
         $searchText = new SearchText($q);
+        $numberOfSuggestions = self::numberOfSuggestions($request);
 
         // Every typed word must match. The last one may be the beginning of a word, because the user is still typing it.
         // A number at the end is the exception: as a beginning, "lentedreef 2" would also match 12, 20 and postal code 2360.
@@ -49,7 +51,7 @@ final readonly class LocationSuggestionsController
             // so without this the same word would score differently depending on the index it is in.
             'search_type' => 'dfs_query_then_fetch',
             'body' => [
-                'size' => self::NUMBER_OF_SUGGESTIONS,
+                'size' => $numberOfSuggestions,
                 'query' => [
                     'function_score' => [
                         'query' => [
@@ -83,6 +85,23 @@ final readonly class LocationSuggestionsController
         );
 
         return ResponseFactory::jsonLd(['member' => $suggestions]);
+    }
+
+    private static function numberOfSuggestions(ApiRequestInterface $request): int
+    {
+        $numberOfSuggestions = filter_var(
+            $request->getQueryParam('limit', self::DEFAULT_NUMBER_OF_SUGGESTIONS),
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1, 'max_range' => self::MAX_NUMBER_OF_SUGGESTIONS]]
+        );
+
+        if ($numberOfSuggestions === false) {
+            throw new UnsupportedParameterValue(
+                sprintf('The "limit" parameter must be a number from 1 to %d.', self::MAX_NUMBER_OF_SUGGESTIONS)
+            );
+        }
+
+        return $numberOfSuggestions;
     }
 
     /**

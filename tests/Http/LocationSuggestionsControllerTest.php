@@ -182,12 +182,55 @@ final class LocationSuggestionsControllerTest extends TestCase
         ));
     }
 
-    private function request(string $searchText): ApiRequest
+    /**
+     * @test
+     */
+    public function it_returns_as_many_suggestions_as_the_limit_asks_for(): void
+    {
+        $this->client->expects($this->once())
+            ->method('search')
+            ->with($this->callback(fn (array $params): bool => $params['body']['size'] === 25))
+            ->willReturn(['hits' => ['hits' => []]]);
+
+        ($this->controller)($this->request('lentedreef', ['limit' => '25']));
+    }
+
+    /**
+     * @test
+     * @dataProvider provideLimitsOutsideTheRange
+     * @param string|list<string> $limit
+     */
+    public function it_refuses_a_limit_that_is_not_a_number_from_1_to_50(string|array $limit): void
+    {
+        $this->client->expects($this->never())->method('search');
+
+        $this->expectException(UnsupportedParameterValue::class);
+        $this->expectExceptionMessage('The "limit" parameter must be a number from 1 to 50.');
+
+        ($this->controller)($this->request('lentedreef', ['limit' => $limit]));
+    }
+
+    public function provideLimitsOutsideTheRange(): array
+    {
+        return [
+            'zero' => ['0'],
+            'negative' => ['-1'],
+            'above the maximum' => ['51'],
+            'not a number' => ['abc'],
+            'empty' => [''],
+            'more than one' => [['5', '10']],
+        ];
+    }
+
+    /**
+     * @param array<string, string|list<string>> $otherParameters
+     */
+    private function request(string $searchText, array $otherParameters = []): ApiRequest
     {
         return new ApiRequest(
             (new ServerRequestFactory())
                 ->createServerRequest('GET', '/location-suggestions')
-                ->withQueryParams(['q' => $searchText])
+                ->withQueryParams(['q' => $searchText] + $otherParameters)
         );
     }
 }
