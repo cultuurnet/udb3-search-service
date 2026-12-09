@@ -19,6 +19,7 @@ final class GuzzleJsonDocumentFetcher implements JsonDocumentFetcher
 
     private bool $includeMetadata = false;
     private bool $embedContributors = false;
+    private bool $missingDocumentIsExpected = false;
     private ?Token $loginToken = null;
 
     public function __construct(
@@ -45,6 +46,13 @@ final class GuzzleJsonDocumentFetcher implements JsonDocumentFetcher
         return $clone;
     }
 
+    public function withMissingDocumentExpected(): self
+    {
+        $clone = clone $this;
+        $clone->missingDocumentIsExpected = true;
+        return $clone;
+    }
+
     public function fetch(string $documentId, string $documentIri): ?JsonDocument
     {
         if ($this->loginToken === null) {
@@ -58,15 +66,21 @@ final class GuzzleJsonDocumentFetcher implements JsonDocumentFetcher
         }
 
         if ($response->getStatusCode() !== 200) {
-            $this->logger->error(
-                'Could not retrieve JSON-LD from url for indexation.',
-                [
-                    'id' => $documentId,
-                    'url' => $documentIri,
-                    'status_code' => $response->getStatusCode(),
-                    'status_message' => $response->getReasonPhrase(),
-                ]
-            );
+            $message = 'Could not retrieve JSON-LD from url for indexation.';
+            $context = [
+                'id' => $documentId,
+                'url' => $documentIri,
+                'status_code' => $response->getStatusCode(),
+                'status_message' => $response->getReasonPhrase(),
+            ];
+
+            // Only errors reach Sentry. An environment whose index holds documents that its backend
+            // does not have would report every one of them on each reindex.
+            if ($response->getStatusCode() === 404 && $this->missingDocumentIsExpected) {
+                $this->logger->warning($message, $context);
+            } else {
+                $this->logger->error($message, $context);
+            }
 
             return null;
         }

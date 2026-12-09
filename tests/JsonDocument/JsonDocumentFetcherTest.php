@@ -183,6 +183,62 @@ final class JsonDocumentFetcherTest extends TestCase
     /**
      * @test
      */
+    public function it_logs_an_error_for_a_missing_document(): void
+    {
+        $this->givenAValidLoginTokenIsReturned();
+        $this->httpClient->method('request')->willReturn(new Response(404));
+
+        $this->logger->expects($this->once())
+            ->method('error')
+            ->with('Could not retrieve JSON-LD from url for indexation.');
+        $this->logger->expects($this->never())->method('warning');
+
+        $this->assertNull($this->jsonDocumentFetcher->fetch('23017cb7-e515-47b4-87c4-780735acc942', 'event/23017cb7-e515-47b4-87c4-780735acc942'));
+    }
+
+    /**
+     * @test
+     */
+    public function it_logs_a_warning_for_a_missing_document_when_that_is_expected(): void
+    {
+        $this->givenAValidLoginTokenIsReturned();
+        $this->httpClient->method('request')->willReturn(new Response(404));
+
+        $this->logger->expects($this->once())
+            ->method('warning')
+            ->with('Could not retrieve JSON-LD from url for indexation.');
+        $this->logger->expects($this->never())->method('error');
+
+        $actualJsonDocument = $this->jsonDocumentFetcher
+            ->withMissingDocumentExpected()
+            ->fetch('23017cb7-e515-47b4-87c4-780735acc942', 'event/23017cb7-e515-47b4-87c4-780735acc942');
+
+        $this->assertNull($actualJsonDocument);
+    }
+
+    /**
+     * @test
+     */
+    public function it_still_logs_an_error_for_a_server_error_when_a_missing_document_is_expected(): void
+    {
+        $this->givenAValidLoginTokenIsReturned();
+        $this->httpClient->method('request')->willReturn(new Response(503));
+
+        $this->logger->expects($this->once())
+            ->method('error')
+            ->with('Could not retrieve JSON-LD from url for indexation.');
+        $this->logger->expects($this->never())->method('warning');
+
+        $actualJsonDocument = $this->jsonDocumentFetcher
+            ->withMissingDocumentExpected()
+            ->fetch('23017cb7-e515-47b4-87c4-780735acc942', 'event/23017cb7-e515-47b4-87c4-780735acc942');
+
+        $this->assertNull($actualJsonDocument);
+    }
+
+    /**
+     * @test
+     */
     public function it_returns_null_on_http_error(): void
     {
         $documentId = '23017cb7-e515-47b4-87c4-780735acc942';
