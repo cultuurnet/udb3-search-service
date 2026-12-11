@@ -223,6 +223,75 @@ final class LocationSuggestionsControllerTest extends TestCase
     }
 
     /**
+     * @test
+     * @dataProvider provideSearchFilters
+     * @param list<string> $expectedTypes
+     */
+    public function it_only_suggests_the_types_with_the_asked_search_filter(
+        string $searchText,
+        string $searchFilter,
+        array $expectedTypes
+    ): void {
+        $this->client->expects($this->once())
+            ->method('search')
+            ->with($this->callback(
+                fn (array $params): bool => $params['body']['query']['function_score']['query']['bool']['filter'] === [
+                    ['terms' => ['type' => $expectedTypes]],
+                ]
+            ))
+            ->willReturn(['hits' => ['hits' => []]]);
+
+        ($this->controller)($this->request($searchText, ['searchFilter' => $searchFilter]));
+    }
+
+    public function provideSearchFilters(): array
+    {
+        return [
+            'points without a number' => ['lentedreef', 'coordinates', ['street', 'place']],
+            'points with a number' => ['lentedreef 2', 'coordinates', ['street', 'address', 'place']],
+            'areas without a number' => ['leuven', 'regions', ['municipality', 'submunicipality']],
+            'areas with a number' => ['kessel-lo 3010', 'regions', ['submunicipality']],
+            'areas for a postal code' => ['3010', 'regions', ['submunicipality']],
+        ];
+    }
+
+    /**
+     * @test
+     */
+    public function it_suggests_nothing_when_a_postal_code_is_typed_and_only_points_are_asked(): void
+    {
+        $this->client->expects($this->never())->method('search');
+
+        $response = ($this->controller)($this->request('3010', ['searchFilter' => 'coordinates']));
+
+        $this->assertSame(['member' => []], Json::decodeAssociatively((string) $response->getBody()));
+    }
+
+    /**
+     * @test
+     * @dataProvider provideUnknownSearchFilters
+     * @param string|list<string> $searchFilter
+     */
+    public function it_refuses_a_search_filter_other_than_coordinates_or_regions(string|array $searchFilter): void
+    {
+        $this->client->expects($this->never())->method('search');
+
+        $this->expectException(UnsupportedParameterValue::class);
+        $this->expectExceptionMessage('The "searchFilter" parameter must be "coordinates" or "regions".');
+
+        ($this->controller)($this->request('lentedreef', ['searchFilter' => $searchFilter]));
+    }
+
+    public function provideUnknownSearchFilters(): array
+    {
+        return [
+            'a type' => ['street'],
+            'empty' => [''],
+            'both' => [['coordinates', 'regions']],
+        ];
+    }
+
+    /**
      * @param array<string, string|list<string>> $otherParameters
      */
     private function request(string $searchText, array $otherParameters = []): ApiRequest

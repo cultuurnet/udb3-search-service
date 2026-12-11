@@ -14,6 +14,7 @@ final readonly class LocationSuggestionsController
     private const DEFAULT_NUMBER_OF_SUGGESTIONS = 10;
     private const MAX_NUMBER_OF_SUGGESTIONS = 50;
     private const EXACT_NAME_BOOST = 10;
+    private const AREA_TYPES = ['municipality', 'submunicipality'];
 
     public function __construct(
         private ElasticSearchClient $client,
@@ -44,6 +45,11 @@ final readonly class LocationSuggestionsController
             $searchText->isOnlyNumbers() => ['submunicipality'],
             default => ['street', 'submunicipality', 'address', 'place'],
         };
+
+        $types = self::typesWithSearchFilter($types, $request);
+        if ($types === []) {
+            return ResponseFactory::jsonLd(['member' => []]);
+        }
 
         $response = $this->client->search([
             'index' => $this->indexName,
@@ -87,6 +93,21 @@ final readonly class LocationSuggestionsController
         return ResponseFactory::jsonLd(['member' => $suggestions]);
     }
 
+    /**
+     * @param list<string> $types
+     * @return list<string>
+     */
+    private static function typesWithSearchFilter(array $types, ApiRequestInterface $request): array
+    {
+        return match ($request->getQueryParam('searchFilter')) {
+            null => $types,
+            'regions' => array_values(array_intersect($types, self::AREA_TYPES)),
+            // Everything that is not an area is a point, so a new type with coordinates is included without a change here.
+            'coordinates' => array_values(array_diff($types, self::AREA_TYPES)),
+            default => throw new UnsupportedParameterValue('The "searchFilter" parameter must be "coordinates" or "regions".'),
+        };
+    }
+
     private static function numberOfSuggestions(ApiRequestInterface $request): int
     {
         $numberOfSuggestions = filter_var(
@@ -111,7 +132,7 @@ final readonly class LocationSuggestionsController
     private static function searchFilter(array $source): array
     {
         // A municipality is an area, so Search API 3 filters on its region. Everything else is a point.
-        if (in_array($source['type'], ['municipality', 'submunicipality'], true)) {
+        if (in_array($source['type'], self::AREA_TYPES, true)) {
             return ['regions' => $source['regions']];
         }
 
