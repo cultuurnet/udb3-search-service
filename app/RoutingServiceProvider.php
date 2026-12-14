@@ -22,6 +22,7 @@ use CultuurNet\UDB3\Search\Http\Authentication\Token\ManagementTokenProvider;
 use CultuurNet\UDB3\Search\Http\Authentication\MetadataGenerator;
 use CultuurNet\UDB3\Search\Http\DefaultQuery\InMemoryDefaultQueryRepository;
 use CultuurNet\UDB3\Search\Http\Middleware\PostRequestBodyMiddleware;
+use CultuurNet\UDB3\Search\Http\LocationSuggestionsController;
 use CultuurNet\UDB3\Search\Http\OrganizerSearchController;
 use CultuurNet\UDB3\SearchService\Error\LoggerFactory;
 use CultuurNet\UDB3\SearchService\Error\LoggerName;
@@ -147,6 +148,10 @@ final class RoutingServiceProvider extends BaseServiceProvider
                 $router->post('/events/', ['event_controller', '__invoke']);
                 $router->options('/events/', $optionsResponse);
 
+                $router->get('/events/grouped-by-place', ['event_controller', 'eventsGroupedByPlace']);
+                $router->post('/events/grouped-by-place', ['event_controller', 'eventsGroupedByPlace']);
+                $router->options('/events/grouped-by-place', $optionsResponse);
+
                 $router->get('/places', ['place_controller', '__invoke']);
                 $router->post('/places', ['place_controller', '__invoke']);
                 $router->options('/places', $optionsResponse);
@@ -167,6 +172,11 @@ final class RoutingServiceProvider extends BaseServiceProvider
                 $router->get('/place/', ['place_controller', '__invoke']);
                 $router->post('/place/', ['place_controller', '__invoke']);
                 $router->options('/place/', $optionsResponse);
+
+                $router->get('/location-suggestions', LocationSuggestionsController::class);
+                $router->options('/location-suggestions', $optionsResponse);
+                $router->get('/location-suggestions/', LocationSuggestionsController::class);
+                $router->options('/location-suggestions/', $optionsResponse);
 
                 return $router;
             }

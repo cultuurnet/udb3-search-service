@@ -53,7 +53,7 @@ pipeline {
                             }
                             steps {
                                 sh label: 'Install rubygems', script: 'bundle install --deployment'
-                                sh label: 'Build artifact', script: "bundle exec rake build_artifact ARTIFACT_VERSION=${env.ARTIFACT_VERSION}"
+                                sh label: 'Build artifact', script: "bundle exec rake uitdatabank-search-api:build_artifact ARTIFACT_VERSION=${env.ARTIFACT_VERSION}"
                                 archiveArtifacts artifacts: "pkg/*${env.ARTIFACT_VERSION}*.deb", onlyIfSuccessful: true
                             }
                         }
@@ -153,9 +153,18 @@ pipeline {
                         }
                     }
                 }
-                stage('Deploy to ElasticSearch 8 node (docker)') {
-                    steps {
-                        triggerDeployment nodeName: 'uitdatabank-search-docker-acc01', timeout: 600
+                stage('Deploy to ElasticSearch 8 nodes (docker)') {
+                    parallel {
+                        stage('Deploy to first ElasticSearch 8 node (docker)') {
+                            steps {
+                                triggerDeployment nodeName: 'uitdatabank-search-docker-acc01'
+                            }
+                        }
+                        stage('Deploy to second ElasticSearch 8 node (docker)') {
+                            steps {
+                                triggerDeployment nodeName: 'uitdatabank-search-docker-acc02'
+                            }
+                        }
                     }
                 }
             }
@@ -198,9 +207,18 @@ pipeline {
                         }
                     }
                 }
-                stage('Deploy to ElasticSearch 8 docker node') {
-                    steps {
-                        triggerDeployment nodeName: 'uitdatabank-search-docker-test01'
+                stage('Deploy to ElasticSearch 8 nodes (docker)') {
+                    parallel {
+                        stage('Deploy to first ElasticSearch 8 node (docker)') {
+                            steps {
+                                triggerDeployment nodeName: 'uitdatabank-search-docker-test01'
+                            }
+                        }
+                        stage('Deploy to second ElasticSearch 8 node (docker)') {
+                            steps {
+                                triggerDeployment nodeName: 'uitdatabank-search-docker-test02'
+                            }
+                        }
                     }
                 }
             }
@@ -235,16 +253,6 @@ pipeline {
                 }
                 stage('Deploy') {
                     parallel {
-                        stage('Deploy to first ElasticSearch 8 node') {
-                            steps {
-                                triggerDeployment nodeName: 'uitdatabank-search-prod03'
-                            }
-                        }
-                        stage('Deploy to second ElasticSearch 8 node') {
-                            steps {
-                                triggerDeployment nodeName: 'uitdatabank-search-prod04'
-                            }
-                        }
                         stage('Deploy to first ElasticSearch 8 node (docker)') {
                             steps {
                                 triggerDeployment nodeName: 'uitdatabank-search-docker-prod05'

@@ -14,6 +14,8 @@ use CultuurNet\UDB3\SearchService\Console\CreateLowerCaseExactMatchAnalyzerComma
 use CultuurNet\UDB3\SearchService\Console\CreateLowerCaseStandardAnalyzerCommand;
 use CultuurNet\UDB3\SearchService\Console\DeleteIndexCommand;
 use CultuurNet\UDB3\SearchService\Console\GetAliasesCommand;
+use CultuurNet\UDB3\SearchService\Console\IndexOpenAddressCommand;
+use CultuurNet\UDB3\SearchService\Console\IndexPlacesCommand;
 use CultuurNet\UDB3\SearchService\Console\IndexRegionsCommand;
 use CultuurNet\UDB3\SearchService\Console\InstallGeoShapesCommand;
 use CultuurNet\UDB3\SearchService\Console\InstallUDB3CoreCommand;
@@ -26,6 +28,7 @@ use CultuurNet\UDB3\SearchService\Console\UpdateRegionMappingCommand;
 use CultuurNet\UDB3\SearchService\Error\LoggerFactory;
 use CultuurNet\UDB3\SearchService\Error\LoggerName;
 use CultuurNet\UDB3\Search\ElasticSearch\Client\ElasticSearchClient;
+use CultuurNet\UDB3\Search\LocationSuggestions\MunicipalityRegions;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\CommandLoader\ContainerCommandLoader;
 use Symfony\Component\Finder\Finder;
@@ -61,6 +64,8 @@ final class CommandServiceProvider extends BaseServiceProvider
                     'geoshapes:region-mapping' => UpdateRegionMappingCommand::class,
                     'geoshapes:index-regions' => IndexRegionsCommand::class,
                     'geoshapes:install' => InstallGeoShapesCommand::class,
+                    'location-suggestions:index-openaddress' => IndexOpenAddressCommand::class,
+                    'location-suggestions:index-places' => IndexPlacesCommand::class,
                 ];
 
                 foreach (AmqpProvider::getConsumers($this) as $consumerKey => $consumerConfig) {
@@ -183,6 +188,32 @@ final class CommandServiceProvider extends BaseServiceProvider
                 $this->parameter('elasticsearch.geoshapes_index.prefix') . SchemaVersions::geoshapes(),
                 $this->parameter('elasticsearch.geoshapes_index.write_alias'),
                 $this->parameter('elasticsearch.geoshapes_index.read_alias')
+            )
+        );
+
+        $this->add(
+            IndexOpenAddressCommand::class,
+            fn (): IndexOpenAddressCommand => new IndexOpenAddressCommand(
+                $this->get(ElasticSearchClient::class),
+                SchemaVersions::locationSuggestions(),
+                $this->parameter('elasticsearch.location_suggestions_index.read_alias'),
+                $this->parameter('elasticsearch.number_of_shards'),
+                $this->parameter('elasticsearch.number_of_replicas'),
+                new MunicipalityRegions($this->parameter('facet_mapping_regions')),
+                $this->parameter('elasticsearch.location_suggestions_index.openaddress_files') ?? []
+            )
+        );
+
+        $this->add(
+            IndexPlacesCommand::class,
+            fn (): IndexPlacesCommand => new IndexPlacesCommand(
+                $this->get(ElasticSearchClient::class),
+                SchemaVersions::locationSuggestions(),
+                $this->parameter('elasticsearch.location_suggestions_index.read_alias'),
+                $this->parameter('elasticsearch.place.read_index'),
+                $this->parameter('elasticsearch.number_of_shards'),
+                $this->parameter('elasticsearch.number_of_replicas'),
+                new MunicipalityRegions($this->parameter('facet_mapping_regions'))
             )
         );
 

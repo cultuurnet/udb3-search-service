@@ -18,6 +18,8 @@ interface ElasticSearchIndices
 
     public function deleteAlias(array $params): void;
 
+    public function updateAliases(array $params): void;
+
     public function create(array $params): void;
 
     public function delete(array $params): void;
@@ -25,4 +27,6 @@ interface ElasticSearchIndices
     public function putMapping(array $params): void;
 
     public function putTemplate(array $params): void;
+
+    public function refresh(array $params): void;
 }

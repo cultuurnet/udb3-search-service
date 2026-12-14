@@ -101,4 +101,32 @@ final class CachedConsumerResolverTest extends TestCase
             $this->cachedConsumerResolver->getDefaultQuery('my_valid_api_key')
         );
     }
+
+    /**
+     * @test
+     */
+    public function it_passes_an_api_key_with_reserved_cache_characters_to_the_decoratee(): void
+    {
+        $this->consumerResolver->expects($this->once())
+            ->method('getStatus')
+            ->with('foo:bar')
+            ->willThrowException(new InvalidConsumer());
+
+        $this->expectException(InvalidConsumer::class);
+
+        $this->cachedConsumerResolver->getStatus('foo:bar');
+    }
+
+    /**
+     * @test
+     */
+    public function it_passes_an_api_key_with_reserved_cache_characters_to_the_decoratee_for_the_default_query(): void
+    {
+        $this->consumerResolver->expects($this->once())
+            ->method('getDefaultQuery')
+            ->with('foo:bar')
+            ->willReturn(null);
+
+        $this->assertNull($this->cachedConsumerResolver->getDefaultQuery('foo:bar'));
+    }
 }

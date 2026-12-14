@@ -98,7 +98,6 @@ jobs:
                - Check API documentation accuracy
             
             Check changes against the project standards: use the `Read` tool on `CLAUDE.md` and the relevant files in `docs/`.
-            Changes under `src/CalendarSummary` must follow `docs/calendar-summary/formatting-rules.md`.
 
             Provide detailed feedback using inline comments for specific issues.
             Use suggestion blocks liberally to make it easy for developers to apply fixes.
