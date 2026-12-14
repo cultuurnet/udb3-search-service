@@ -11,8 +11,10 @@ use Psr\Http\Message\ResponseInterface;
 
 final readonly class LocationSuggestionsController
 {
-    private const NUMBER_OF_SUGGESTIONS = 10;
+    private const DEFAULT_NUMBER_OF_SUGGESTIONS = 10;
+    private const MAX_NUMBER_OF_SUGGESTIONS = 50;
     private const EXACT_NAME_BOOST = 10;
+    private const AREA_TYPES = ['municipality', 'submunicipality'];
 
     public function __construct(
         private ElasticSearchClient $client,
@@ -28,6 +30,7 @@ final readonly class LocationSuggestionsController
         }
 
         $searchText = new SearchText($q);
+        $numberOfSuggestions = self::numberOfSuggestions($request);
 
         // Every typed word must match. The last one may be the beginning of a word, because the user is still typing it.
         // A number at the end is the exception: as a beginning, "lentedreef 2" would also match 12, 20 and postal code 2360.
@@ -43,13 +46,18 @@ final readonly class LocationSuggestionsController
             default => ['street', 'submunicipality', 'address', 'place'],
         };
 
+        $types = self::typesWithSearchFilter($types, $request);
+        if ($types === []) {
+            return ResponseFactory::jsonLd(['member' => []]);
+        }
+
         $response = $this->client->search([
             'index' => $this->indexName,
             // The alias can span more than one index. Elasticsearch scores how rare a word is per index,
             // so without this the same word would score differently depending on the index it is in.
             'search_type' => 'dfs_query_then_fetch',
             'body' => [
-                'size' => self::NUMBER_OF_SUGGESTIONS,
+                'size' => $numberOfSuggestions,
                 'query' => [
                     'function_score' => [
                         'query' => [
@@ -86,13 +94,45 @@ final readonly class LocationSuggestionsController
     }
 
     /**
+     * @param list<string> $types
+     * @return list<string>
+     */
+    private static function typesWithSearchFilter(array $types, ApiRequestInterface $request): array
+    {
+        return match ($request->getQueryParam('searchFilter')) {
+            null => $types,
+            'regions' => array_values(array_intersect($types, self::AREA_TYPES)),
+            // Everything that is not an area is a point, so a new type with coordinates is included without a change here.
+            'coordinates' => array_values(array_diff($types, self::AREA_TYPES)),
+            default => throw new UnsupportedParameterValue('The "searchFilter" parameter must be "coordinates" or "regions".'),
+        };
+    }
+
+    private static function numberOfSuggestions(ApiRequestInterface $request): int
+    {
+        $numberOfSuggestions = filter_var(
+            $request->getQueryParam('limit', self::DEFAULT_NUMBER_OF_SUGGESTIONS),
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1, 'max_range' => self::MAX_NUMBER_OF_SUGGESTIONS]]
+        );
+
+        if ($numberOfSuggestions === false) {
+            throw new UnsupportedParameterValue(
+                sprintf('The "limit" parameter must be a number from 1 to %d.', self::MAX_NUMBER_OF_SUGGESTIONS)
+            );
+        }
+
+        return $numberOfSuggestions;
+    }
+
+    /**
      * @param array<string, mixed> $source
      * @return array<string, mixed>
      */
     private static function searchFilter(array $source): array
     {
         // A municipality is an area, so Search API 3 filters on its region. Everything else is a point.
-        if (in_array($source['type'], ['municipality', 'submunicipality'], true)) {
+        if (in_array($source['type'], self::AREA_TYPES, true)) {
             return ['regions' => $source['regions']];
         }
 
