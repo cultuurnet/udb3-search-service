@@ -30,8 +30,8 @@ final class JsonDocumentFetcherProvider extends BaseServiceProvider
                     $this->getTokenGenerator()
                 );
 
-                if ($this->parameter('toggles.missing_json_document_is_expected') === true) {
-                    return $fetcher->withMissingDocumentExpected();
+                if ($this->parameter('toggles.downgrade_missing_json_document_errors_to_warnings') === true) {
+                    return $fetcher->withMissingDocumentErrorsDowngraded();
                 }
 
                 return $fetcher;

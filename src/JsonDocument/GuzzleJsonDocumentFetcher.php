@@ -19,7 +19,7 @@ final class GuzzleJsonDocumentFetcher implements JsonDocumentFetcher
 
     private bool $includeMetadata = false;
     private bool $embedContributors = false;
-    private bool $missingDocumentIsExpected = false;
+    private bool $missingDocumentErrorsDowngraded = false;
     private ?Token $loginToken = null;
 
     public function __construct(
@@ -46,10 +46,10 @@ final class GuzzleJsonDocumentFetcher implements JsonDocumentFetcher
         return $clone;
     }
 
-    public function withMissingDocumentExpected(): self
+    public function withMissingDocumentErrorsDowngraded(): self
     {
         $clone = clone $this;
-        $clone->missingDocumentIsExpected = true;
+        $clone->missingDocumentErrorsDowngraded = true;
         return $clone;
     }
 
@@ -76,7 +76,7 @@ final class GuzzleJsonDocumentFetcher implements JsonDocumentFetcher
 
             // Only errors reach Sentry. An environment whose index holds documents that its backend
             // does not have would report every one of them on each reindex.
-            if ($response->getStatusCode() === 404 && $this->missingDocumentIsExpected) {
+            if ($response->getStatusCode() === 404 && $this->missingDocumentErrorsDowngraded) {
                 $this->logger->warning($message, $context);
             } else {
                 $this->logger->error($message, $context);

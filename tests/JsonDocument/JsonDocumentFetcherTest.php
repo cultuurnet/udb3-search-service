@@ -199,7 +199,7 @@ final class JsonDocumentFetcherTest extends TestCase
     /**
      * @test
      */
-    public function it_logs_a_warning_for_a_missing_document_when_that_is_expected(): void
+    public function it_logs_a_warning_for_a_missing_document_when_missing_document_errors_are_downgraded(): void
     {
         $this->givenAValidLoginTokenIsReturned();
         $this->httpClient->method('request')->willReturn(new Response(404));
@@ -210,7 +210,7 @@ final class JsonDocumentFetcherTest extends TestCase
         $this->logger->expects($this->never())->method('error');
 
         $actualJsonDocument = $this->jsonDocumentFetcher
-            ->withMissingDocumentExpected()
+            ->withMissingDocumentErrorsDowngraded()
             ->fetch('23017cb7-e515-47b4-87c4-780735acc942', 'event/23017cb7-e515-47b4-87c4-780735acc942');
 
         $this->assertNull($actualJsonDocument);
@@ -219,7 +219,7 @@ final class JsonDocumentFetcherTest extends TestCase
     /**
      * @test
      */
-    public function it_still_logs_an_error_for_a_server_error_when_a_missing_document_is_expected(): void
+    public function it_still_logs_an_error_for_a_server_error_when_missing_document_errors_are_downgraded(): void
     {
         $this->givenAValidLoginTokenIsReturned();
         $this->httpClient->method('request')->willReturn(new Response(503));
@@ -230,7 +230,7 @@ final class JsonDocumentFetcherTest extends TestCase
         $this->logger->expects($this->never())->method('warning');
 
         $actualJsonDocument = $this->jsonDocumentFetcher
-            ->withMissingDocumentExpected()
+            ->withMissingDocumentErrorsDowngraded()
             ->fetch('23017cb7-e515-47b4-87c4-780735acc942', 'event/23017cb7-e515-47b4-87c4-780735acc942');
 
         $this->assertNull($actualJsonDocument);
