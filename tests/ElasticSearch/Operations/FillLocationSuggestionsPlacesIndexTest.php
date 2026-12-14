@@ -140,7 +140,7 @@ final class FillLocationSuggestionsPlacesIndexTest extends AbstractOperationTest
     /**
      * @test
      */
-    public function it_keeps_the_read_alias_where_it_is_when_there_are_no_places(): void
+    public function it_keeps_the_read_alias_on_the_live_places_when_there_are_no_places(): void
     {
         $this->indices->method('exists')->willReturn(false);
         $this->indices->method('get')->willReturnMap([
@@ -167,6 +167,47 @@ final class FillLocationSuggestionsPlacesIndexTest extends AbstractOperationTest
             new PlaceDocuments(new MunicipalityRegions([])),
             1,
             0
+        );
+    }
+
+    /**
+     * @test
+     */
+    public function it_adds_an_empty_places_index_to_the_read_alias_when_it_has_no_places_yet(): void
+    {
+        $this->indices->method('exists')->willReturn(false);
+        $this->indices->method('get')->willReturnMap([
+            [['index' => 'places_write'], []],
+            [['index' => 'read'], ['addresses_live' => []]],
+            [['index' => 'places_*'], ['places_new' => []]],
+        ]);
+        $this->client->method('search')->willReturn(['_scroll_id' => 'scroll-1', 'hits' => ['hits' => []]]);
+
+        $aliasUpdates = [];
+        $this->indices->expects($this->exactly(2))
+            ->method('updateAliases')
+            ->willReturnCallback(function (array $params) use (&$aliasUpdates): void {
+                $aliasUpdates[] = $params['body']['actions'];
+            });
+        $this->indices->expects($this->never())->method('delete');
+
+        $this->operation->run(
+            'places_new',
+            'places_*',
+            'read',
+            'places_write',
+            'udb3_core',
+            new PlaceDocuments(new MunicipalityRegions([])),
+            1,
+            0
+        );
+
+        $this->assertSame(
+            [
+                [['add' => ['index' => 'places_new', 'alias' => 'places_write', 'is_write_index' => true]]],
+                [['add' => ['index' => 'places_new', 'alias' => 'read']]],
+            ],
+            $aliasUpdates
         );
     }
 
