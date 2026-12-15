@@ -56,7 +56,8 @@ final class ElasticSearchOfferSearchService implements OfferSearchServiceInterfa
 
         $response = $this->executeQuery($queryBuilder->build(), $parameters);
 
-        $aggregation = $response['aggregations'][ElasticSearchOfferQueryBuilder::EVENTS_GROUPED_BY_PLACE] ?? [];
+        $aggregation = $response['aggregations'][ElasticSearchOfferQueryBuilder::EVENTS_GROUPED_BY_PLACE]['matchingPlaces']
+            ?? [];
         $buckets = $aggregation['places']['buckets'] ?? [];
 
         $places = array_map(
