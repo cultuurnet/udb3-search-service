@@ -28,13 +28,12 @@ Events with accompanied transport also have to show up at their departure places
 | `@id` | the URL of the place, only returned, not searchable |
 | `name` | the name of the place per language, only returned, not searchable |
 | `geo_point` | the coordinates of the place |
-| `regions` | the regions the place lies in |
 | `role` | `location` or `departure`, so the events at a place and the events that depart from it can be counted apart |
 
 `GroupedByPlaceTransformer` fills the list while an event is indexed.
 
-- The location comes from the event JSON-LD, which embeds it. Its regions are the ones `GeoInformationTransformer` already put on the event.
-- The departure places are only ids in the event JSON-LD. They are looked up in the place documents of the same index, all at once with one `mget`, so an event costs one extra request however many departure places it has. The place documents already hold `geo_point` and `regions`.
+- The location comes from the event JSON-LD, which embeds it.
+- The departure places are only ids in the event JSON-LD. They are looked up in the place documents of the same index, all at once with one `mget`, so an event costs one extra request however many departure places it has. The place documents already hold `geo_point`.
 - A departure place that is a duplicate is replaced by its canonical place, found through `duplicateOf` in its `originalEncodedJsonLd`. When that canonical place was not in the first `mget`, a second one fetches it. One place therefore gives one entry.
 - The `mget` reads from the read alias. During a migration that alias still points to the previous index, so a place created since then is only behind the write alias, and for a moment the read alias points nowhere while the old index is deleted. Places that are not found, or all of them when the request fails, are therefore looked up on the write alias too.
 - Deleted places, unknown places and places without coordinates are left out. A place without coordinates can't be shown on the map.

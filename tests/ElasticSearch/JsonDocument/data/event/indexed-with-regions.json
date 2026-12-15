@@ -196,10 +196,6 @@
                 "lat": 50.8876694,
                 "lon": 4.70373
             },
-            "regions": [
-                "prv-vlaams-brabant",
-                "gem-leuven"
-            ],
             "role": "location"
         }
     ]

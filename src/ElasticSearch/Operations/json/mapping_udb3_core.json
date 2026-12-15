@@ -571,9 +571,6 @@
                 "geo_point": {
                     "type": "geo_point"
                 },
-                "regions": {
-                    "type": "keyword"
-                },
                 "role": {
                     "type": "keyword"
                 }

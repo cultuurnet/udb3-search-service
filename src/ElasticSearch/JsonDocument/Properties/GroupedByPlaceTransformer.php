@@ -20,7 +20,7 @@ final class GroupedByPlaceTransformer implements JsonTransformer
     private const ROLE_LOCATION = 'location';
     private const ROLE_DEPARTURE = 'departure';
 
-    private const PLACE_FIELDS = ['@id', 'name', 'geo_point', 'regions', 'workflowStatus', 'originalEncodedJsonLd'];
+    private const PLACE_FIELDS = ['@id', 'name', 'geo_point', 'workflowStatus', 'originalEncodedJsonLd'];
 
     public function __construct(
         private readonly ElasticSearchClient $elasticSearchClient,
@@ -42,8 +42,6 @@ final class GroupedByPlaceTransformer implements JsonTransformer
                     'lat' => $from['location']['geo']['latitude'],
                     'lon' => $from['location']['geo']['longitude'],
                 ],
-                // The regions of the location are already on the draft, see GeoInformationTransformer.
-                $draft['regions'] ?? [],
                 self::ROLE_LOCATION
             );
         }
@@ -53,7 +51,6 @@ final class GroupedByPlaceTransformer implements JsonTransformer
                 $departurePlace['@id'],
                 $departurePlace['name'] ?? [],
                 $departurePlace['geo_point'],
-                $departurePlace['regions'] ?? [],
                 self::ROLE_DEPARTURE
             );
         }
@@ -187,17 +184,13 @@ final class GroupedByPlaceTransformer implements JsonTransformer
         return $this->idUrlParser->getIdFromUrl($jsonLd['duplicateOf']);
     }
 
-    /**
-     * @param string[] $regions
-     */
-    private function createEntry(string $iri, array $name, array $geoPoint, array $regions, string $role): array
+    private function createEntry(string $iri, array $name, array $geoPoint, string $role): array
     {
         return [
             'id' => $this->idUrlParser->getIdFromUrl($iri),
             '@id' => $iri,
             'name' => $name,
             'geo_point' => $geoPoint,
-            'regions' => $regions,
             'role' => $role,
         ];
     }

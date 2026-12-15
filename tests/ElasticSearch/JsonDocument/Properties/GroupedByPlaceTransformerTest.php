@@ -31,18 +31,17 @@ final class GroupedByPlaceTransformerTest extends TestCase
     protected function setUp(): void
     {
         $places = [
-            self::LOCATION_ID => $this->indexedPlace(self::LOCATION_ID, 'Jeugdhuis', 50.88, 4.70, ['gem-leuven']),
-            self::STATION_ID => $this->indexedPlace(self::STATION_ID, 'Station Leuven', 50.8814, 4.7157, ['gem-leuven']),
+            self::LOCATION_ID => $this->indexedPlace(self::LOCATION_ID, 'Jeugdhuis', 50.88, 4.70),
+            self::STATION_ID => $this->indexedPlace(self::STATION_ID, 'Station Leuven', 50.8814, 4.7157),
             self::DUPLICATE_ID => $this->indexedPlace(
                 self::DUPLICATE_ID,
                 'Station',
                 50.88,
                 4.71,
-                ['gem-leuven'],
                 ['duplicateOf' => $this->iri(self::STATION_ID)]
             ),
             self::DELETED_ID => ['workflowStatus' => 'DELETED'] +
-                $this->indexedPlace(self::DELETED_ID, 'Oud station', 50.87, 4.72, ['gem-leuven']),
+                $this->indexedPlace(self::DELETED_ID, 'Oud station', 50.87, 4.72),
             self::NO_GEO_ID => [
                 '@id' => $this->iri(self::NO_GEO_ID),
                 'name' => ['nl' => 'Zonder adres'],
@@ -55,7 +54,7 @@ final class GroupedByPlaceTransformerTest extends TestCase
         $placesByIndex = [
             'udb3_core_read' => $places,
             'udb3_core_write' => $places + [
-                self::NEW_ID => $this->indexedPlace(self::NEW_ID, 'Nieuwe halte', 50.86, 4.69, ['gem-leuven']),
+                self::NEW_ID => $this->indexedPlace(self::NEW_ID, 'Nieuwe halte', 50.86, 4.69),
             ],
         ];
 
@@ -83,18 +82,17 @@ final class GroupedByPlaceTransformerTest extends TestCase
     /**
      * @test
      */
-    public function it_adds_the_location_with_the_regions_already_on_the_draft(): void
+    public function it_adds_the_location_from_the_event(): void
     {
         $this->elasticSearchClient->expects($this->never())->method('mget');
 
         $result = $this->transformer->transform(
-            ['location' => $this->eventLocation(self::LOCATION_ID, 'Jeugdhuis', 50.88, 4.70)],
-            ['regions' => ['prv-vlaams-brabant', 'gem-leuven']]
+            ['location' => $this->eventLocation(self::LOCATION_ID, 'Jeugdhuis', 50.88, 4.70)]
         );
 
         $this->assertEquals(
             [
-                $this->entry(self::LOCATION_ID, 'Jeugdhuis', 50.88, 4.70, ['prv-vlaams-brabant', 'gem-leuven'], 'location'),
+                $this->entry(self::LOCATION_ID, 'Jeugdhuis', 50.88, 4.70, 'location'),
             ],
             $result['groupedByPlace']
         );
@@ -119,9 +117,9 @@ final class GroupedByPlaceTransformerTest extends TestCase
 
         $this->assertEquals(
             [
-                $this->entry(self::LOCATION_ID, 'Jeugdhuis', 50.88, 4.70, [], 'location'),
-                $this->entry(self::STATION_ID, 'Station Leuven', 50.8814, 4.7157, ['gem-leuven'], 'departure'),
-                $this->entry(self::LOCATION_ID, 'Jeugdhuis', 50.88, 4.70, ['gem-leuven'], 'departure'),
+                $this->entry(self::LOCATION_ID, 'Jeugdhuis', 50.88, 4.70, 'location'),
+                $this->entry(self::STATION_ID, 'Station Leuven', 50.8814, 4.7157, 'departure'),
+                $this->entry(self::LOCATION_ID, 'Jeugdhuis', 50.88, 4.70, 'departure'),
             ],
             $result['groupedByPlace']
         );
@@ -138,7 +136,7 @@ final class GroupedByPlaceTransformerTest extends TestCase
 
         $this->assertEquals(
             [
-                $this->entry(self::STATION_ID, 'Station Leuven', 50.8814, 4.7157, ['gem-leuven'], 'departure'),
+                $this->entry(self::STATION_ID, 'Station Leuven', 50.8814, 4.7157, 'departure'),
             ],
             $result['groupedByPlace']
         );
@@ -155,7 +153,7 @@ final class GroupedByPlaceTransformerTest extends TestCase
 
         $this->assertEquals(
             [
-                $this->entry(self::STATION_ID, 'Station Leuven', 50.8814, 4.7157, ['gem-leuven'], 'departure'),
+                $this->entry(self::STATION_ID, 'Station Leuven', 50.8814, 4.7157, 'departure'),
             ],
             $result['groupedByPlace']
         );
@@ -197,8 +195,8 @@ final class GroupedByPlaceTransformerTest extends TestCase
 
         $this->assertEquals(
             [
-                $this->entry(self::STATION_ID, 'Station Leuven', 50.8814, 4.7157, ['gem-leuven'], 'departure'),
-                $this->entry(self::NEW_ID, 'Nieuwe halte', 50.86, 4.69, ['gem-leuven'], 'departure'),
+                $this->entry(self::STATION_ID, 'Station Leuven', 50.8814, 4.7157, 'departure'),
+                $this->entry(self::NEW_ID, 'Nieuwe halte', 50.86, 4.69, 'departure'),
             ],
             $result['groupedByPlace']
         );
@@ -209,7 +207,7 @@ final class GroupedByPlaceTransformerTest extends TestCase
      */
     public function it_looks_up_the_departure_places_on_the_write_alias_when_the_read_alias_fails(): void
     {
-        $station = $this->indexedPlace(self::STATION_ID, 'Station Leuven', 50.8814, 4.7157, ['gem-leuven']);
+        $station = $this->indexedPlace(self::STATION_ID, 'Station Leuven', 50.8814, 4.7157);
 
         $elasticSearchClient = $this->createMock(ElasticSearchClient::class);
         $elasticSearchClient->method('mget')
@@ -233,7 +231,7 @@ final class GroupedByPlaceTransformerTest extends TestCase
 
         $this->assertEquals(
             [
-                $this->entry(self::STATION_ID, 'Station Leuven', 50.8814, 4.7157, ['gem-leuven'], 'departure'),
+                $this->entry(self::STATION_ID, 'Station Leuven', 50.8814, 4.7157, 'departure'),
             ],
             $result['groupedByPlace']
         );
@@ -273,14 +271,12 @@ final class GroupedByPlaceTransformerTest extends TestCase
         string $name,
         float $latitude,
         float $longitude,
-        array $regions,
         array $jsonLd = []
     ): array {
         return [
             '@id' => $this->iri($id),
             'name' => ['nl' => $name],
             'geo_point' => ['lat' => $latitude, 'lon' => $longitude],
-            'regions' => $regions,
             'workflowStatus' => 'READY_FOR_VALIDATION',
             'originalEncodedJsonLd' => Json::encode(['@id' => $this->iri($id)] + $jsonLd),
         ];
@@ -291,7 +287,6 @@ final class GroupedByPlaceTransformerTest extends TestCase
         string $name,
         float $latitude,
         float $longitude,
-        array $regions,
         string $role
     ): array {
         return [
@@ -299,7 +294,6 @@ final class GroupedByPlaceTransformerTest extends TestCase
             '@id' => $this->iri($id),
             'name' => ['nl' => $name],
             'geo_point' => ['lat' => $latitude, 'lon' => $longitude],
-            'regions' => $regions,
             'role' => $role,
         ];
     }
