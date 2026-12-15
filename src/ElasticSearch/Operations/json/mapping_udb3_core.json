@@ -554,6 +554,32 @@
             "search_analyzer": "lowercase_exact_match_analyzer"
         },
 
+        "groupedByPlace": {
+            "type": "nested",
+            "properties": {
+                "id": {
+                    "type": "keyword"
+                },
+                "@id": {
+                    "type": "keyword",
+                    "index": false
+                },
+                "name": {
+                    "type": "object",
+                    "enabled": false
+                },
+                "geo_point": {
+                    "type": "geo_point"
+                },
+                "regions": {
+                    "type": "keyword"
+                },
+                "role": {
+                    "type": "keyword"
+                }
+            }
+        },
+
         "performer_free_text": {
             "type": "object",
             "properties": {
