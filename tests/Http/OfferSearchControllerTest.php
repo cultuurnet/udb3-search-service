@@ -1659,8 +1659,8 @@ final class OfferSearchControllerTest extends TestCase
                 new EventsGroupedByPlace(
                     31,
                     ...array_merge(
-                        array_fill(0, 20, new PlaceEventCount('https://io.uitdatabank.be/place/skipped', [], 50.0, 4.0, 9)),
-                        [new PlaceEventCount('https://io.uitdatabank.be/place/a', [], 50.88, 4.7, 8)]
+                        array_fill(0, 20, new PlaceEventCount('https://io.uitdatabank.be/place/skipped', [], 50.0, 4.0, 9, 0)),
+                        [new PlaceEventCount('https://io.uitdatabank.be/place/a', [], 50.88, 4.7, 6, 2)]
                     )
                 )
             );
@@ -1679,6 +1679,8 @@ final class OfferSearchControllerTest extends TestCase
                         'name' => [],
                         'geo' => ['latitude' => 50.88, 'longitude' => 4.7],
                         'eventCount' => 8,
+                        'locationEventCount' => 6,
+                        'departureEventCount' => 2,
                     ],
                 ],
             ],

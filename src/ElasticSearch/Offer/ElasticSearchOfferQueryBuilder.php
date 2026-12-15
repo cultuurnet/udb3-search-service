@@ -12,6 +12,7 @@ use CultuurNet\UDB3\Search\Creator;
 use CultuurNet\UDB3\Search\ElasticSearch\AbstractElasticSearchQueryBuilder;
 use CultuurNet\UDB3\Search\ElasticSearch\DSL\Aggregation\CardinalityAggregation;
 use CultuurNet\UDB3\Search\ElasticSearch\DSL\Aggregation\FilterAggregation;
+use CultuurNet\UDB3\Search\ElasticSearch\DSL\Aggregation\NestedAggregation;
 use CultuurNet\UDB3\Search\ElasticSearch\DSL\Aggregation\TermsAggregation;
 use CultuurNet\UDB3\Search\ElasticSearch\DSL\Aggregation\TopHitsAggregation;
 use CultuurNet\UDB3\Search\ElasticSearch\ElasticSearchDistance;
@@ -44,7 +45,6 @@ use CultuurNet\UDB3\Search\ElasticSearch\DSL\Query\FullText\MatchQuery;
 use CultuurNet\UDB3\Search\ElasticSearch\DSL\Query\Geo\GeoBoundingBoxQuery;
 use CultuurNet\UDB3\Search\ElasticSearch\DSL\Query\Geo\GeoDistanceQuery;
 use CultuurNet\UDB3\Search\ElasticSearch\DSL\Query\Geo\GeoShapeQuery;
-use CultuurNet\UDB3\Search\ElasticSearch\DSL\Query\TermLevel\ExistsQuery;
 use CultuurNet\UDB3\Search\ElasticSearch\DSL\Query\TermLevel\RangeQuery;
 use CultuurNet\UDB3\Search\ElasticSearch\DSL\Query\TermLevel\TermQuery;
 use CultuurNet\UDB3\Search\ElasticSearch\DSL\Sort\GeoDistanceSort;
@@ -618,26 +618,29 @@ final class ElasticSearchOfferQueryBuilder extends AbstractElasticSearchQueryBui
         // The response only lists places, so fetching the matching events would be wasted work.
         $c->search->setSize(0);
 
+        // groupedByPlace holds the location and the departure places of each event, see GroupedByPlaceTransformer.
+        // Only places with coordinates are in it, because a place without them can't be shown on the map.
         $c->search->addAggregation(
             name: self::EVENTS_GROUPED_BY_PLACE,
-            // A place without coordinates can't be shown on the map, so it must not take one of the places.
-            aggregation: new FilterAggregation(
-                filter: new ExistsQuery('geo_point'),
+            aggregation: new NestedAggregation(
+                path: 'groupedByPlace',
                 aggregations: [
-                    // location.id also holds the ids of duplicate places, which would count one event for several
-                    // places. mainId only holds the id of the place itself.
+                    // Every entry is one event at one place, so the number of entries in a bucket is the number of
+                    // events that take place there plus the number that depart from there. The places are sorted on
+                    // that sum.
                     'places' => new TermsAggregation(
-                        field: 'location.mainId.keyword',
+                        field: 'groupedByPlace.id',
                         size: $numberOfPlaces,
                         exclude: [self::NIL_LOCATION_ID],
                         aggregations: [
                             'place' => new TopHitsAggregation(
                                 size: 1,
-                                source: ['location.@id', 'location.name', 'geo_point']
+                                source: ['groupedByPlace.@id', 'groupedByPlace.name', 'groupedByPlace.geo_point']
                             ),
+                            'departures' => new FilterAggregation(new TermQuery('groupedByPlace.role', 'departure')),
                         ]
                     ),
-                    'totalPlaces' => new CardinalityAggregation(field: 'location.mainId.keyword'),
+                    'totalPlaces' => new CardinalityAggregation(field: 'groupedByPlace.id'),
                 ]
             )
         );

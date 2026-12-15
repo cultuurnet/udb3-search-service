@@ -231,8 +231,8 @@ final class ElasticSearchOfferSearchServiceTest extends TestCase
                     'doc_count' => 12,
                     'places' => [
                         'buckets' => [
-                            $this->placeBucket('a', ['nl' => 'Het Depot'], 8),
-                            $this->placeBucket('b', null, 4),
+                            $this->placeBucket('a', ['nl' => 'Het Depot'], 8, 1),
+                            $this->placeBucket('s', null, 4, 4),
                         ],
                     ],
                     'totalPlaces' => ['value' => 2],
@@ -242,27 +242,31 @@ final class ElasticSearchOfferSearchServiceTest extends TestCase
 
         $expected = new EventsGroupedByPlace(
             2,
-            new PlaceEventCount('https://io.uitdatabank.be/place/a', ['nl' => 'Het Depot'], 50.88, 4.7, 8),
-            new PlaceEventCount('https://io.uitdatabank.be/place/b', [], 50.88, 4.7, 4)
+            new PlaceEventCount('https://io.uitdatabank.be/place/a', ['nl' => 'Het Depot'], 50.88, 4.7, 7, 1),
+            new PlaceEventCount('https://io.uitdatabank.be/place/s', [], 50.88, 4.7, 0, 4)
         );
 
         $this->assertEquals($expected, $this->singleTypeService->groupEventsByPlace($queryBuilder));
     }
 
-    private function placeBucket(string $placeId, ?array $name, int $eventCount): array
+    private function placeBucket(string $placeId, ?array $name, int $eventCount, int $departureEventCount): array
     {
-        $location = ['@id' => 'https://io.uitdatabank.be/place/' . $placeId];
+        $place = [
+            '@id' => 'https://io.uitdatabank.be/place/' . $placeId,
+            'geo_point' => ['lat' => 50.88, 'lon' => 4.7],
+        ];
         if ($name !== null) {
-            $location['name'] = $name;
+            $place['name'] = $name;
         }
 
         return [
             'key' => $placeId,
             'doc_count' => $eventCount,
+            'departures' => ['doc_count' => $departureEventCount],
             'place' => [
                 'hits' => [
                     'hits' => [
-                        ['_source' => ['location' => $location, 'geo_point' => ['lat' => 50.88, 'lon' => 4.7]]],
+                        ['_source' => $place],
                     ],
                 ],
             ],

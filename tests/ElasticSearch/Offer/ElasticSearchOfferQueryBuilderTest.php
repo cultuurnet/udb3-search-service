@@ -4474,13 +4474,11 @@ final class ElasticSearchOfferQueryBuilderTest extends AbstractElasticSearchQuer
             ],
             'aggregations' => [
                 'eventsGroupedByPlace' => [
-                    'filter' => [
-                        'exists' => ['field' => 'geo_point'],
-                    ],
+                    'nested' => ['path' => 'groupedByPlace'],
                     'aggregations' => [
                         'places' => [
                             'terms' => [
-                                'field' => 'location.mainId.keyword',
+                                'field' => 'groupedByPlace.id',
                                 'size' => 50,
                                 'exclude' => ['00000000-0000-0000-0000-000000000000'],
                             ],
@@ -4488,13 +4486,22 @@ final class ElasticSearchOfferQueryBuilderTest extends AbstractElasticSearchQuer
                                 'place' => [
                                     'top_hits' => [
                                         'size' => 1,
-                                        '_source' => ['location.@id', 'location.name', 'geo_point'],
+                                        '_source' => [
+                                            'groupedByPlace.@id',
+                                            'groupedByPlace.name',
+                                            'groupedByPlace.geo_point',
+                                        ],
+                                    ],
+                                ],
+                                'departures' => [
+                                    'filter' => [
+                                        'term' => ['groupedByPlace.role' => 'departure'],
                                     ],
                                 ],
                             ],
                         ],
                         'totalPlaces' => [
-                            'cardinality' => ['field' => 'location.mainId.keyword'],
+                            'cardinality' => ['field' => 'groupedByPlace.id'],
                         ],
                     ],
                 ],
@@ -4503,4 +4510,5 @@ final class ElasticSearchOfferQueryBuilderTest extends AbstractElasticSearchQuer
 
         $this->assertEquals($expectedQueryArray, $builder->build());
     }
+
 }
