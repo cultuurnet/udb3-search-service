@@ -249,7 +249,7 @@ final class ElasticSearchOfferSearchServiceTest extends TestCase
         $this->assertEquals($expected, $this->singleTypeService->groupEventsByPlace($queryBuilder));
     }
 
-    private function placeBucket(string $placeId, ?array $name, int $eventCount, int $departureEventCount): array
+    private function placeBucket(string $placeId, ?array $name, int $docCount, int $departureEventCount): array
     {
         $place = [
             '@id' => 'https://io.uitdatabank.be/place/' . $placeId,
@@ -261,7 +261,7 @@ final class ElasticSearchOfferSearchServiceTest extends TestCase
 
         return [
             'key' => $placeId,
-            'doc_count' => $eventCount,
+            'doc_count' => $docCount,
             'departures' => ['doc_count' => $departureEventCount],
             'place' => [
                 'hits' => [
