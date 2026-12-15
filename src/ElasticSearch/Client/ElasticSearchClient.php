@@ -20,6 +20,8 @@ interface ElasticSearchClient
 
     public function get(array $params): array;
 
+    public function mget(array $params): array;
+
     public function index(array $params): void;
 
     public function delete(array $params): void;
