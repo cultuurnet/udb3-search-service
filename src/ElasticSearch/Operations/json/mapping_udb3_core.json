@@ -571,7 +571,7 @@
                 "geo_point": {
                     "type": "geo_point"
                 },
-                "role": {
+                "roles": {
                     "type": "keyword"
                 }
             }

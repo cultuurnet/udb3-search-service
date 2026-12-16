@@ -68,7 +68,6 @@ final class EventTransformer implements JsonTransformer
             $draft = $this->geoInformationTransformer->transform($from['location'], $draft);
         }
 
-        // Must run after GeoInformationTransformer, because it reuses the regions of the location.
         return $this->groupedByPlaceTransformer->transform($from, $draft);
     }
 }

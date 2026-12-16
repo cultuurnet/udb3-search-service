@@ -230,30 +230,38 @@ final class ElasticSearchOfferSearchServiceTest extends TestCase
                 'eventsGroupedByPlace' => [
                     'doc_count' => 20,
                     'matchingPlaces' => [
-                        'doc_count' => 12,
+                        'doc_count' => 13,
                         'places' => [
                             'buckets' => [
-                                $this->placeBucket('a', ['nl' => 'Het Depot'], 8, 1),
-                                $this->placeBucket('s', null, 4, 4),
+                                $this->placeBucket('a', ['nl' => 'Het Depot'], 8, 7, 1),
+                                $this->placeBucket('s', null, 4, 0, 4),
+                                // An event whose location is also one of its departure places counts once.
+                                $this->placeBucket('c', null, 1, 1, 1),
                             ],
                         ],
-                        'totalPlaces' => ['value' => 2],
+                        'totalPlaces' => ['value' => 3],
                     ],
                 ],
             ],
         ]);
 
         $expected = new EventsGroupedByPlace(
-            2,
-            new PlaceEventCount('https://io.uitdatabank.be/place/a', ['nl' => 'Het Depot'], 50.88, 4.7, 7, 1),
-            new PlaceEventCount('https://io.uitdatabank.be/place/s', [], 50.88, 4.7, 0, 4)
+            3,
+            new PlaceEventCount('https://io.uitdatabank.be/place/a', ['nl' => 'Het Depot'], 50.88, 4.7, 8, 7, 1),
+            new PlaceEventCount('https://io.uitdatabank.be/place/s', [], 50.88, 4.7, 4, 0, 4),
+            new PlaceEventCount('https://io.uitdatabank.be/place/c', [], 50.88, 4.7, 1, 1, 1)
         );
 
         $this->assertEquals($expected, $this->singleTypeService->groupEventsByPlace($queryBuilder));
     }
 
-    private function placeBucket(string $placeId, ?array $name, int $docCount, int $departureEventCount): array
-    {
+    private function placeBucket(
+        string $placeId,
+        ?array $name,
+        int $docCount,
+        int $locationEventCount,
+        int $departureEventCount
+    ): array {
         $place = [
             '@id' => 'https://io.uitdatabank.be/place/' . $placeId,
             'geo_point' => ['lat' => 50.88, 'lon' => 4.7],
@@ -265,6 +273,7 @@ final class ElasticSearchOfferSearchServiceTest extends TestCase
         return [
             'key' => $placeId,
             'doc_count' => $docCount,
+            'locations' => ['doc_count' => $locationEventCount],
             'departures' => ['doc_count' => $departureEventCount],
             'place' => [
                 'hits' => [

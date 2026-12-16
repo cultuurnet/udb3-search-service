@@ -63,15 +63,15 @@ final class ElasticSearchOfferSearchService implements OfferSearchServiceInterfa
         $places = array_map(
             static function (array $bucket): PlaceEventCount {
                 $place = $bucket['place']['hits']['hits'][0]['_source'];
-                $departureEventCount = (int) $bucket['departures']['doc_count'];
 
                 return new PlaceEventCount(
                     $place['@id'],
                     $place['name'] ?? [],
                     (float) $place['geo_point']['lat'],
                     (float) $place['geo_point']['lon'],
-                    (int) $bucket['doc_count'] - $departureEventCount,
-                    $departureEventCount
+                    (int) $bucket['doc_count'],
+                    (int) $bucket['locations']['doc_count'],
+                    (int) $bucket['departures']['doc_count']
                 );
             },
             $buckets

@@ -692,9 +692,8 @@ final class ElasticSearchOfferQueryBuilder extends AbstractElasticSearchQueryBui
                     'matchingPlaces' => new FilterAggregation(
                         filter: $placeFilter,
                         aggregations: [
-                            // Every entry is one event at one place, so the number of entries in a bucket is the
-                            // number of events that take place there plus the number that depart from there. The
-                            // places are sorted on that sum.
+                            // An event has one entry per place, with all its roles, so the number of entries in a
+                            // bucket is the number of events on that place. The places are sorted on that number.
                             'places' => new TermsAggregation(
                                 field: 'groupedByPlace.id',
                                 size: $this->numberOfGroupedPlaces,
@@ -708,8 +707,11 @@ final class ElasticSearchOfferQueryBuilder extends AbstractElasticSearchQueryBui
                                             'groupedByPlace.geo_point',
                                         ]
                                     ),
+                                    'locations' => new FilterAggregation(
+                                        new TermQuery('groupedByPlace.roles', 'location')
+                                    ),
                                     'departures' => new FilterAggregation(
-                                        new TermQuery('groupedByPlace.role', 'departure')
+                                        new TermQuery('groupedByPlace.roles', 'departure')
                                     ),
                                 ]
                             ),
