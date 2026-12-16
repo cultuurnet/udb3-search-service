@@ -1691,6 +1691,42 @@ final class OfferSearchControllerTest extends TestCase
 
     /**
      * @test
+     */
+    public function it_groups_events_by_place_before_applying_the_geo_filters(): void
+    {
+        $request = $this->getSearchRequestWithQueryParameters([
+            'coordinates' => '50.88,4.70',
+            'distance' => '5km',
+            'disableDefaultFilters' => true,
+        ]);
+
+        // The other order would throw, because the geo filters must also match on the departure places.
+        $expectedQueryBuilder = $this->queryBuilder
+            ->withGroupByPlace(30)
+            ->withGeoDistanceFilter(
+                new GeoDistanceParameters(
+                    new Coordinates(new Latitude(50.88), new Longitude(4.70)),
+                    new MockDistance('5km')
+                )
+            );
+
+        $this->searchService->expects($this->once())
+            ->method('groupEventsByPlace')
+            ->with(
+                $this->callback(
+                    function (OfferQueryBuilderInterface $actualQueryBuilder) use ($expectedQueryBuilder): bool {
+                        $this->assertEquals($expectedQueryBuilder->build(), $actualQueryBuilder->build());
+                        return true;
+                    }
+                )
+            )
+            ->willReturn(new EventsGroupedByPlace(0));
+
+        $this->controller->eventsGroupedByPlace(new ApiRequest($request));
+    }
+
+    /**
+     * @test
      * @dataProvider providesDefaultLimits
      */
     public function it_groups_events_by_place_with_the_default_limit(array $parameters): void
