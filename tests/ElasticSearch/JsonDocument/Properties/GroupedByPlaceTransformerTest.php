@@ -173,6 +173,48 @@ final class GroupedByPlaceTransformerTest extends TestCase
     /**
      * @test
      */
+    public function it_skips_a_duplicate_departure_place_whose_canonical_place_is_not_found(): void
+    {
+        $orphanId = '18293a4b-5c6d-47e8-99fa-b1c2d3e4f588';
+
+        $elasticSearchClient = $this->createMock(ElasticSearchClient::class);
+        $elasticSearchClient->method('mget')
+            ->willReturnCallback(
+                fn (array $params): array => [
+                    'docs' => array_map(
+                        fn (string $id): array => $id === $orphanId
+                            ? [
+                                '_id' => $id,
+                                'found' => true,
+                                '_source' => $this->indexedPlace(
+                                    $orphanId,
+                                    'Wees',
+                                    50.85,
+                                    4.68,
+                                    ['duplicateOf' => $this->iri(self::UNKNOWN_ID)]
+                                ),
+                            ]
+                            : ['_id' => $id, 'found' => false],
+                        $params['body']['ids']
+                    ),
+                ]
+            );
+
+        $transformer = new GroupedByPlaceTransformer(
+            $elasticSearchClient,
+            'udb3_core_read',
+            'udb3_core_write',
+            new PathEndIdUrlParser()
+        );
+
+        $result = $transformer->transform(['departurePlaces' => [$this->iri($orphanId)]]);
+
+        $this->assertArrayNotHasKey('groupedByPlace', $result);
+    }
+
+    /**
+     * @test
+     */
     public function it_wraps_a_location_name_that_is_a_string_in_the_main_language(): void
     {
         $result = $this->transformer->transform([
@@ -234,6 +276,27 @@ final class GroupedByPlaceTransformerTest extends TestCase
             ],
             $result['groupedByPlace']
         );
+    }
+
+    /**
+     * @test
+     */
+    public function it_fails_when_the_write_alias_fails_too(): void
+    {
+        $elasticSearchClient = $this->createMock(ElasticSearchClient::class);
+        $elasticSearchClient->method('mget')
+            ->willThrowException(new ElasticSearchRequestFailed('cluster unavailable', 503, []));
+
+        $transformer = new GroupedByPlaceTransformer(
+            $elasticSearchClient,
+            'udb3_core_read',
+            'udb3_core_write',
+            new PathEndIdUrlParser()
+        );
+
+        $this->expectException(ElasticSearchRequestFailed::class);
+
+        $transformer->transform(['departurePlaces' => [$this->iri(self::STATION_ID)]]);
     }
 
     /**

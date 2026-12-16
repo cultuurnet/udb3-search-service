@@ -34,7 +34,7 @@ Events with accompanied transport also have to show up at their departure places
 
 - The location comes from the event JSON-LD, which embeds it.
 - The departure places are only ids in the event JSON-LD. They are looked up in the place documents of the same index, all at once with one `mget`, so an event costs one extra request however many departure places it has. The place documents already hold `geo_point`.
-- A departure place that is a duplicate is replaced by its canonical place, found through `duplicateOf` in its `originalEncodedJsonLd`. When that canonical place was not in the first `mget`, a second one fetches it. One place therefore gives one entry.
+- A departure place that is a duplicate is replaced by its canonical place, found through `duplicateOf` in its `originalEncodedJsonLd`. When that canonical place was not in the first `mget`, a second one fetches it. One place therefore gives one entry. A duplicate whose canonical place can't be found is left out. One level of `duplicateOf` is enough, because udb3-backend points it at the canonical place of the cluster.
 - The `mget` reads from the read alias. During a migration that alias still points to the previous index, so a place created since then is only behind the write alias, and for a moment the read alias points nowhere while the old index is deleted. Places that are not found, or all of them when the request fails, are therefore looked up on the write alias too.
 - Deleted places, unknown places and places without coordinates are left out. A place without coordinates can't be shown on the map.
 - A place that is both the location and a departure place gets one entry with both roles, so the event counts once for that place.

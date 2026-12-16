@@ -77,7 +77,9 @@ final class GroupedByPlaceTransformer implements JsonTransformer
 
     /**
      * Looks up the departure places in the index. A duplicate place is replaced by the place it duplicates, so one
-     * place gives one entry. Deleted places and places without coordinates are left out.
+     * place gives one entry. Deleted places and places without coordinates are left out, and so is a duplicate whose
+     * canonical place can't be found. One level of duplicateOf is enough, because udb3-backend points it at the
+     * canonical place of the cluster.
      *
      * @param string[] $departurePlaceIris
      * @return array[]
@@ -139,6 +141,8 @@ final class GroupedByPlaceTransformer implements JsonTransformer
             $places = [];
         }
 
+        // An error on the write index is not caught: Elasticsearch is then in trouble and indexing the event would fail
+        // too, so the event is better retried as a whole than indexed with missing departure places.
         $missingIds = array_values(array_diff($ids, array_keys($places)));
         if (!empty($missingIds)) {
             $places += $this->fetchPlacesFromIndex($this->placeWriteIndex, $missingIds);
