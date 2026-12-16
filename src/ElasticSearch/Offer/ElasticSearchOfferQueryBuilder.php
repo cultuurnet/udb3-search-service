@@ -673,7 +673,6 @@ final class ElasticSearchOfferQueryBuilder extends AbstractElasticSearchQueryBui
         }
 
         $c = $this->getClone();
-        $c->numberOfGroupedPlaces = null;
         $placeFilter = $c->createFilter($c->groupedPlaceGeoFilters);
 
         // All geo filters in one nested query, so an event only matches when one of its places lies in every area.
@@ -722,7 +721,12 @@ final class ElasticSearchOfferQueryBuilder extends AbstractElasticSearchQueryBui
             )
         );
 
-        return $c->build();
+        return $c->buildWithoutGrouping();
+    }
+
+    private function buildWithoutGrouping(): array
+    {
+        return parent::build();
     }
 
     /**
