@@ -101,7 +101,7 @@ final class GroupedByPlaceTransformerTest extends TestCase
     /**
      * @test
      */
-    public function it_adds_the_departure_places_from_the_index_in_one_request(): void
+    public function it_adds_the_departure_places_from_the_index_in_one_request_and_merges_the_roles_of_a_place(): void
     {
         $this->elasticSearchClient->expects($this->once())
             ->method('mget')
@@ -117,9 +117,8 @@ final class GroupedByPlaceTransformerTest extends TestCase
 
         $this->assertEquals(
             [
-                $this->entry(self::LOCATION_ID, 'Jeugdhuis', 50.88, 4.70, 'location'),
+                $this->entry(self::LOCATION_ID, 'Jeugdhuis', 50.88, 4.70, 'location', 'departure'),
                 $this->entry(self::STATION_ID, 'Station Leuven', 50.8814, 4.7157, 'departure'),
-                $this->entry(self::LOCATION_ID, 'Jeugdhuis', 50.88, 4.70, 'departure'),
             ],
             $result['groupedByPlace']
         );
@@ -287,14 +286,14 @@ final class GroupedByPlaceTransformerTest extends TestCase
         string $name,
         float $latitude,
         float $longitude,
-        string $role
+        string ...$roles
     ): array {
         return [
             'id' => $id,
             '@id' => $this->iri($id),
             'name' => ['nl' => $name],
             'geo_point' => ['lat' => $latitude, 'lon' => $longitude],
-            'role' => $role,
+            'roles' => $roles,
         ];
     }
 }

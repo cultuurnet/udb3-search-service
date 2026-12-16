@@ -28,7 +28,7 @@ Events with accompanied transport also have to show up at their departure places
 | `@id` | the URL of the place, only returned, not searchable |
 | `name` | the name of the place per language, only returned, not searchable |
 | `geo_point` | the coordinates of the place |
-| `role` | `location` or `departure`, so the events at a place and the events that depart from it can be counted apart |
+| `roles` | `location`, `departure` or both, so the events at a place and the events that depart from it can be counted apart |
 
 `GroupedByPlaceTransformer` fills the list while an event is indexed.
 
@@ -37,7 +37,8 @@ Events with accompanied transport also have to show up at their departure places
 - A departure place that is a duplicate is replaced by its canonical place, found through `duplicateOf` in its `originalEncodedJsonLd`. When that canonical place was not in the first `mget`, a second one fetches it. One place therefore gives one entry.
 - The `mget` reads from the read alias. During a migration that alias still points to the previous index, so a place created since then is only behind the write alias, and for a moment the read alias points nowhere while the old index is deleted. Places that are not found, or all of them when the request fails, are therefore looked up on the write alias too.
 - Deleted places, unknown places and places without coordinates are left out. A place without coordinates can't be shown on the map.
-- A place that is both the location and a departure place gets two entries, one per role.
+- A place that is both the location and a departure place gets one entry with both roles, so the event counts once for that place.
+- An event without any place with coordinates gets no `groupedByPlace`. Only this endpoint uses the field and nothing filters on it, so it is left out instead of written as an empty list.
 
 A departure place that moves, gets renamed, is marked as a duplicate or is deleted only changes on the event when the event is indexed again. The location is kept up to date by udb3-backend, which updates the event JSON-LD when its place changes. Nothing does that for departure places.
 
