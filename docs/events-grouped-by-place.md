@@ -2,7 +2,7 @@
 
 This document describes how `GET /events/grouped-by-place` finds the places with the most events. A map uses it to show those places with the number of events on each.
 
-The endpoint takes the same filters as `/events` and returns the places as a paged collection, the place with the most events first. `start` and `limit` work like on `/events`: `limit` defaults to 30 and can go up to 2000. An event counts for its location and for each of its departure places, so places where events with accompanied transport depart show up too.
+The endpoint takes the same filters as `/events` and returns the places as a paged collection, the place with the most events first. `start` and `limit` work like on `/events`: `limit` defaults to 30 and can go up to 2000. An event counts once for each place where it takes place or departs from, so places where events with accompanied transport depart show up too.
 
 ---
 
@@ -46,7 +46,7 @@ Read the request from the outside in. Each layer works on what the layer around 
 | Nested aggregation | `eventsGroupedByPlace` | Steps from the events into their `groupedByPlace` entries. From here on every document is one place of one event. |
 | Terms aggregation | `places` | Puts every entry in the bucket of its place, counts the bucket (`doc_count`) and keeps the `start + limit` biggest. `exclude` skips the dummy place that online events point to. |
 | Top hits | `place` | Returns one entry per bucket, cut down to the place URL, name and coordinates. Every entry of a place holds the same copy, so any entry will do. |
-| Filter aggregation | `departures` | Counts the entries in the bucket with `role: departure`. |
+| Filter aggregations | `locations`, `departures` | Count the entries in the bucket with `roles: location` and with `roles: departure`. |
 | Cardinality | `totalPlaces` | Counts the distinct places, for `totalItems`. |
 
 ```json
@@ -71,8 +71,11 @@ Read the request from the outside in. Each layer works on what the layer around 
                 "_source": ["groupedByPlace.@id", "groupedByPlace.name", "groupedByPlace.geo_point"]
               }
             },
+            "locations": {
+              "filter": { "term": { "groupedByPlace.roles": "location" } }
+            },
             "departures": {
-              "filter": { "term": { "groupedByPlace.role": "departure" } }
+              "filter": { "term": { "groupedByPlace.roles": "departure" } }
             }
           }
         },
@@ -87,7 +90,7 @@ Read the request from the outside in. Each layer works on what the layer around 
 
 The example asks for `start=30&limit=500`. A terms aggregation has no offset, so it returns the 530 biggest places and the controller drops the first 30.
 
-A bucket counts entries, and each entry is one event at one place, so `doc_count` is the number of events that take place there plus the number that depart from there. The terms aggregation sorts on exactly that. Places with the same count are sorted on their id.
+A bucket counts entries, and an event has one entry per place with all its roles, so `doc_count` is the number of events on that place. The terms aggregation sorts on exactly that. Places with the same count are sorted on their id.
 
 Counting is cheap: it reads one value per matching entry from the doc values. Fetching the name and coordinates loads one entry per place, so it happens `start + limit` times at most, however many events match. A later page therefore costs more than the first one.
 
@@ -122,8 +125,8 @@ The response is the same paged collection as `/events`, with places as members.
 | `member[].@id` | the entry's `@id` |
 | `member[].name` | the entry's `name`, or `{}` when it has none |
 | `member[].geo` | the entry's `geo_point` |
-| `member[].eventCount` | the bucket's `doc_count`, the sum of the two counts below |
-| `member[].locationEventCount` | the bucket's `doc_count` minus `departures` |
+| `member[].eventCount` | the bucket's `doc_count` |
+| `member[].locationEventCount` | the `locations` count |
 | `member[].departureEventCount` | the `departures` count |
 
 ---
@@ -132,4 +135,4 @@ The response is the same paged collection as `/events`, with places as members.
 
 - **`totalItems` is exact up to about 3000 places.** A cardinality aggregation is exact below its default precision threshold of 3000 and an estimate above it.
 - **Some parameters are refused.** `groupBy`, `sort`, `facets`, `embed`, `embedUitpasPrices` and `embedCalendarSummaries` only shape a list of events or add facets, and the response has neither. A request with one of them gets a 404. `groupBy=productionId` would also leave the counts unchanged.
-- **The places are always sorted on `eventCount`.** An event whose location is also one of its departure places counts twice there, once in `locationEventCount` and once in `departureEventCount`.
+- **The places are always sorted on `eventCount`.** An event whose location is also one of its departure places counts once in `eventCount`, and in both `locationEventCount` and `departureEventCount`. So the two can add up to more than `eventCount`.

@@ -625,9 +625,8 @@ final class ElasticSearchOfferQueryBuilder extends AbstractElasticSearchQueryBui
             aggregation: new NestedAggregation(
                 path: 'groupedByPlace',
                 aggregations: [
-                    // Every entry is one event at one place, so the number of entries in a bucket is the number of
-                    // events that take place there plus the number that depart from there. The places are sorted on
-                    // that sum.
+                    // An event has one entry per place, with all its roles, so the number of entries in a bucket is
+                    // the number of events on that place. The places are sorted on that number.
                     'places' => new TermsAggregation(
                         field: 'groupedByPlace.id',
                         size: $numberOfPlaces,
@@ -637,7 +636,8 @@ final class ElasticSearchOfferQueryBuilder extends AbstractElasticSearchQueryBui
                                 size: 1,
                                 source: ['groupedByPlace.@id', 'groupedByPlace.name', 'groupedByPlace.geo_point']
                             ),
-                            'departures' => new FilterAggregation(new TermQuery('groupedByPlace.role', 'departure')),
+                            'locations' => new FilterAggregation(new TermQuery('groupedByPlace.roles', 'location')),
+                            'departures' => new FilterAggregation(new TermQuery('groupedByPlace.roles', 'departure')),
                         ]
                     ),
                     'totalPlaces' => new CardinalityAggregation(field: 'groupedByPlace.id'),

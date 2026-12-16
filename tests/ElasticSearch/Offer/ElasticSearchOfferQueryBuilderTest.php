@@ -4493,9 +4493,14 @@ final class ElasticSearchOfferQueryBuilderTest extends AbstractElasticSearchQuer
                                         ],
                                     ],
                                 ],
+                                'locations' => [
+                                    'filter' => [
+                                        'term' => ['groupedByPlace.roles' => 'location'],
+                                    ],
+                                ],
                                 'departures' => [
                                     'filter' => [
-                                        'term' => ['groupedByPlace.role' => 'departure'],
+                                        'term' => ['groupedByPlace.roles' => 'departure'],
                                     ],
                                 ],
                             ],
