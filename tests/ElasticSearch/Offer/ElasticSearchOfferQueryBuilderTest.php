@@ -4515,5 +4515,4 @@ final class ElasticSearchOfferQueryBuilderTest extends AbstractElasticSearchQuer
 
         $this->assertEquals($expectedQueryArray, $builder->build());
     }
-
 }
