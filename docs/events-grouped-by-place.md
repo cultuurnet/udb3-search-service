@@ -44,6 +44,7 @@ Read the request from the outside in. Each layer works on what the layer around 
 |---|---|---|
 | Query | | The `/events` filters. `size: 0`, because only the summary is needed. |
 | Nested aggregation | `eventsGroupedByPlace` | Steps from the events into their `groupedByPlace` entries. From here on every document is one place of one event. |
+| Filter aggregation | `matchingPlaces` | Keeps the entries inside the geo filters, see below. Without geo filters it is `match_all`. |
 | Terms aggregation | `places` | Puts every entry in the bucket of its place, counts the bucket (`doc_count`) and keeps the `start + limit` biggest. `exclude` skips the dummy place that online events point to. |
 | Top hits | `place` | Returns one entry per bucket, cut down to the place URL, name and coordinates. Every entry of a place holds the same copy, so any entry will do. |
 | Filter aggregations | `locations`, `departures` | Count the entries in the bucket with `roles: location` and with `roles: departure`. |
@@ -58,29 +59,34 @@ Read the request from the outside in. Each layer works on what the layer around 
     "eventsGroupedByPlace": {
       "nested": { "path": "groupedByPlace" },
       "aggregations": {
-        "places": {
-          "terms": {
-            "field": "groupedByPlace.id",
-            "size": 530,
-            "exclude": ["00000000-0000-0000-0000-000000000000"]
-          },
+        "matchingPlaces": {
+          "filter": { "match_all": {} },
           "aggregations": {
-            "place": {
-              "top_hits": {
-                "size": 1,
-                "_source": ["groupedByPlace.@id", "groupedByPlace.name", "groupedByPlace.geo_point"]
+            "places": {
+              "terms": {
+                "field": "groupedByPlace.id",
+                "size": 530,
+                "exclude": ["00000000-0000-0000-0000-000000000000"]
+              },
+              "aggregations": {
+                "place": {
+                  "top_hits": {
+                    "size": 1,
+                    "_source": ["groupedByPlace.@id", "groupedByPlace.name", "groupedByPlace.geo_point"]
+                  }
+                },
+                "locations": {
+                  "filter": { "term": { "groupedByPlace.roles": "location" } }
+                },
+                "departures": {
+                  "filter": { "term": { "groupedByPlace.roles": "departure" } }
+                }
               }
             },
-            "locations": {
-              "filter": { "term": { "groupedByPlace.roles": "location" } }
-            },
-            "departures": {
-              "filter": { "term": { "groupedByPlace.roles": "departure" } }
+            "totalPlaces": {
+              "cardinality": { "field": "groupedByPlace.id" }
             }
           }
-        },
-        "totalPlaces": {
-          "cardinality": { "field": "groupedByPlace.id" }
         }
       }
     }
@@ -93,6 +99,56 @@ The example asks for `start=30&limit=500`. A terms aggregation has no offset, so
 A bucket counts entries, and an event has one entry per place with all its roles, so `doc_count` is the number of events on that place. The terms aggregation sorts on exactly that. Places with the same count are sorted on their id.
 
 Counting is cheap: it reads one value per matching entry from the doc values. Fetching the name and coordinates loads one entry per place, so it happens `start + limit` times at most, however many events match. A later page therefore costs more than the first one.
+
+---
+
+## Geo filters
+
+On `/events`, `bounds`, `coordinates` with `distance`, and `regions` filter on the coordinates of the event, which are those of its location. On this endpoint that is not enough:
+
+- A camp in the Ardennes with a bus from Leuven would not match a map of Leuven, although it departs there.
+- If it did match, its Ardennes location would get a pin on that map of Leuven.
+
+So here these filters work on the places in `groupedByPlace` instead.
+
+1. The controller calls `withGroupByPlace()` before the request parsers add the filters. `withGroupByPlace()` after a geo filter on the location throws, so the filters can't silently end up on the location.
+2. After `withGroupByPlace()` the query builder collects the geo filters on `groupedByPlace.geo_point` instead of adding them to the query. `regions` stays a `geo_shape` query on the indexed region shape, so it means the same as on `/events`.
+3. `build()` adds them as one `nested` query. All filters have to match the same place, so they can't be separate nested queries: one place could then match the region and another the bounds.
+4. The same filters go into `matchingPlaces`, so only the places in the area are counted and returned.
+
+```json
+{
+  "query": {
+    "bool": {
+      "filter": [
+        {
+          "nested": {
+            "path": "groupedByPlace",
+            "query": {
+              "geo_bounding_box": { "groupedByPlace.geo_point": { "top_left": { "…": "" }, "bottom_right": { "…": "" } } }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "aggregations": {
+    "eventsGroupedByPlace": {
+      "nested": { "path": "groupedByPlace" },
+      "aggregations": {
+        "matchingPlaces": {
+          "filter": {
+            "geo_bounding_box": { "groupedByPlace.geo_point": { "top_left": { "…": "" }, "bottom_right": { "…": "" } } }
+          },
+          "aggregations": { "…": "places and totalPlaces, as above" }
+        }
+      }
+    }
+  }
+}
+```
+
+With several geo filters, both places hold a `bool` with all of them as `filter` clauses. The other filters, such as `postalCode`, `addressCountry` and `locationId`, keep filtering on the location, and the events they match still count for all their departure places. The same goes for `regions:…` inside `q` or a consumer's default query: that is a term query on the precomputed regions of the location, not a geo filter, so it neither matches on the departure places nor limits the returned places.
 
 ---
 

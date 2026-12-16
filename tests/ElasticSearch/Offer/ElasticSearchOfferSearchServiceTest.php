@@ -228,16 +228,19 @@ final class ElasticSearchOfferSearchServiceTest extends TestCase
             ],
             'aggregations' => [
                 'eventsGroupedByPlace' => [
-                    'doc_count' => 13,
-                    'places' => [
-                        'buckets' => [
-                            $this->placeBucket('a', ['nl' => 'Het Depot'], 8, 7, 1),
-                            $this->placeBucket('s', null, 4, 0, 4),
-                            // An event whose location is also one of its departure places counts once.
-                            $this->placeBucket('c', null, 1, 1, 1),
+                    'doc_count' => 20,
+                    'matchingPlaces' => [
+                        'doc_count' => 13,
+                        'places' => [
+                            'buckets' => [
+                                $this->placeBucket('a', ['nl' => 'Het Depot'], 8, 7, 1),
+                                $this->placeBucket('s', null, 4, 0, 4),
+                                // An event whose location is also one of its departure places counts once.
+                                $this->placeBucket('c', null, 1, 1, 1),
+                            ],
                         ],
+                        'totalPlaces' => ['value' => 3],
                     ],
-                    'totalPlaces' => ['value' => 3],
                 ],
             ],
         ]);
