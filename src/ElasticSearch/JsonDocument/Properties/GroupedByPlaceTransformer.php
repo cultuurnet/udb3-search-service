@@ -14,6 +14,9 @@ use CultuurNet\UDB3\Search\JsonDocument\JsonTransformer;
  * Indexes the location and the departure places of an event in one list, so one aggregation can group the events on
  * both for GET /events/grouped-by-place. Only places with coordinates are added, because a place without them can't
  * be shown on a map.
+ *
+ * A place gets one entry per event, with all its roles. So an event whose location is also one of its departure places
+ * counts once for that place, and still counts for both roles.
  */
 final class GroupedByPlaceTransformer implements JsonTransformer
 {
@@ -35,7 +38,7 @@ final class GroupedByPlaceTransformer implements JsonTransformer
         $places = [];
 
         if (isset($from['location']['@id'], $from['location']['geo'])) {
-            $places[] = $this->createEntry(
+            $location = $this->createEntry(
                 $from['location']['@id'],
                 $this->getName($from['location'], $from['mainLanguage'] ?? 'nl'),
                 [
@@ -44,19 +47,29 @@ final class GroupedByPlaceTransformer implements JsonTransformer
                 ],
                 self::ROLE_LOCATION
             );
+            $places[$location['id']] = $location;
         }
 
         foreach ($this->getDeparturePlaces($from['departurePlaces'] ?? []) as $departurePlace) {
-            $places[] = $this->createEntry(
+            $departure = $this->createEntry(
                 $departurePlace['@id'],
                 $departurePlace['name'] ?? [],
                 $departurePlace['geo_point'],
                 self::ROLE_DEPARTURE
             );
+
+            if (isset($places[$departure['id']])) {
+                $places[$departure['id']]['roles'][] = self::ROLE_DEPARTURE;
+                continue;
+            }
+
+            $places[$departure['id']] = $departure;
         }
 
+        // Only GET /events/grouped-by-place aggregates on this field and nothing filters on it, so it is left out when
+        // the event has no place with coordinates.
         if (!empty($places)) {
-            $draft['groupedByPlace'] = $places;
+            $draft['groupedByPlace'] = array_values($places);
         }
 
         return $draft;
@@ -64,7 +77,9 @@ final class GroupedByPlaceTransformer implements JsonTransformer
 
     /**
      * Looks up the departure places in the index. A duplicate place is replaced by the place it duplicates, so one
-     * place gives one entry. Deleted places and places without coordinates are left out.
+     * place gives one entry. Deleted places and places without coordinates are left out, and so is a duplicate whose
+     * canonical place can't be found. One level of duplicateOf is enough, because udb3-backend points it at the
+     * canonical place of the cluster.
      *
      * @param string[] $departurePlaceIris
      * @return array[]
@@ -126,6 +141,8 @@ final class GroupedByPlaceTransformer implements JsonTransformer
             $places = [];
         }
 
+        // An error on the write index is not caught: Elasticsearch is then in trouble and indexing the event would fail
+        // too, so the event is better retried as a whole than indexed with missing departure places.
         $missingIds = array_values(array_diff($ids, array_keys($places)));
         if (!empty($missingIds)) {
             $places += $this->fetchPlacesFromIndex($this->placeWriteIndex, $missingIds);
@@ -191,7 +208,7 @@ final class GroupedByPlaceTransformer implements JsonTransformer
             '@id' => $iri,
             'name' => $name,
             'geo_point' => $geoPoint,
-            'role' => $role,
+            'roles' => [$role],
         ];
     }
 }
