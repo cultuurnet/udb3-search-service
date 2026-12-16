@@ -148,7 +148,7 @@ So here these filters work on the places in `groupedByPlace` instead.
 }
 ```
 
-With several geo filters, both places hold a `bool` with all of them as `filter` clauses. The other filters, such as `postalCode`, `addressCountry` and `locationId`, keep filtering on the location.
+With several geo filters, both places hold a `bool` with all of them as `filter` clauses. The other filters, such as `postalCode`, `addressCountry` and `locationId`, keep filtering on the location, and the events they match still count for all their departure places. The same goes for `regions:…` inside `q` or a consumer's default query: that is a term query on the precomputed regions of the location, not a geo filter, so it neither matches on the departure places nor limits the returned places.
 
 ---
 
