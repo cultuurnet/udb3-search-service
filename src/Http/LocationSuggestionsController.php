@@ -16,11 +16,8 @@ final readonly class LocationSuggestionsController
     private const MAX_NUMBER_OF_SUGGESTIONS = 50;
     private const EXACT_NAME_BOOST = 10;
     private const AREA_TYPES = ['municipality', 'submunicipality'];
-    // Tried on all of Belgium. At 2 km a Stationsstraat in the next village got no boost for a user in Kessel-Lo.
-    // At 25 km the Markt in Temse came above the one in Ekeren, which is much closer, for a user in Antwerp.
+    // Tuned on all of Belgium, see "Nearby first" in docs/location-suggestions.md.
     private const NEARBY_SCALE = '10km';
-    // The closest suggestion gets at most three times its score. That is enough to put Lentedreef in Kessel-Lo above the bigger one
-    // in Menen for a user in Kessel-Lo, and too little to beat an exact name, like Bisschoppenhof in Haacht for a user in Antwerp.
     private const NEARBY_WEIGHT = 2;
 
     public function __construct(
