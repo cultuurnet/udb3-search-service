@@ -67,7 +67,7 @@ Files in `src/` that use it, grouped by area. "Unused in application code" if th
 A row per usage file — unit / integration, ✅ or ❌ — then a one-sentence rating (well-tested / partial / untested) that reflects the real coverage: if integration tests exist, it is not untested.
 
 ### Impact
-What actually changed (security fix / bug fix / feature) and anything touching the event-sourcing or stored-data hotspots above. Risk: low / medium / high, with a one-sentence why.
+What actually changed (security fix / bug fix / feature) and anything touching the Elasticsearch and indexing hotspots above. Risk: low / medium / high, with a one-sentence why.
 
 Leave a blank line after `<summary>` and before `</details>` or GitHub won't render the markdown inside.
 
