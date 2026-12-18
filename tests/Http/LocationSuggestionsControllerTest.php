@@ -292,6 +292,53 @@ final class LocationSuggestionsControllerTest extends TestCase
     }
 
     /**
+     * @test
+     */
+    public function it_puts_the_suggestions_near_the_user_first(): void
+    {
+        $this->client->expects($this->once())
+            ->method('search')
+            ->with($this->callback(
+                fn (array $params): bool => $params['body']['query']['function_score']['functions'] === [
+                    [
+                        'gauss' => ['location' => ['origin' => ['lat' => 50.8896, 'lon' => 4.7202], 'scale' => '10km']],
+                        'weight' => 2,
+                    ],
+                    ['weight' => 1],
+                ]
+                    && $params['body']['query']['function_score']['score_mode'] === 'sum'
+                    && $params['body']['query']['function_score']['boost_mode'] === 'multiply'
+                    && isset($params['body']['query']['function_score']['query']['function_score']['field_value_factor'])
+            ))
+            ->willReturn(['hits' => ['hits' => []]]);
+
+        ($this->controller)($this->request('lentedreef', ['coordinates' => '50.8896,4.7202']));
+    }
+
+    /**
+     * @test
+     * @dataProvider provideInvalidCoordinates
+     * @param string|list<string> $coordinates
+     */
+    public function it_refuses_coordinates_that_are_not_a_single_lat_lon_value(string|array $coordinates): void
+    {
+        $this->client->expects($this->never())->method('search');
+
+        $this->expectException(UnsupportedParameterValue::class);
+
+        ($this->controller)($this->request('lentedreef', ['coordinates' => $coordinates]));
+    }
+
+    public function provideInvalidCoordinates(): array
+    {
+        return [
+            'one number' => ['50.8896'],
+            'latitude out of range' => ['91,4.7202'],
+            'more than one' => [['50.8896,4.7202', '51.0543,3.7174']],
+        ];
+    }
+
+    /**
      * @param array<string, string|list<string>> $otherParameters
      */
     private function request(string $searchText, array $otherParameters = []): ApiRequest
