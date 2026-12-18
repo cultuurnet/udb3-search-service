@@ -11,6 +11,7 @@ use CultuurNet\UDB3\Search\ElasticSearch\JsonDocument\Properties\BirthdateRangeT
 use CultuurNet\UDB3\Search\ElasticSearch\JsonDocument\Properties\DeparturePlacesTransformer;
 use CultuurNet\UDB3\Search\ElasticSearch\JsonDocument\Properties\FallbackType;
 use CultuurNet\UDB3\Search\ElasticSearch\JsonDocument\Properties\GeoInformationTransformer;
+use CultuurNet\UDB3\Search\ElasticSearch\JsonDocument\Properties\GroupedByPlaceTransformer;
 use CultuurNet\UDB3\Search\ElasticSearch\JsonDocument\Properties\MetadataTransformer;
 use CultuurNet\UDB3\Search\ElasticSearch\JsonDocument\Properties\PerformersTransformer;
 use CultuurNet\UDB3\Search\ElasticSearch\JsonDocument\Properties\RelatedLocationTransformer;
@@ -31,6 +32,7 @@ final class EventTransformer implements JsonTransformer
         JsonTransformerLogger $logger,
         IdUrlParserInterface $idUrlParser,
         RegionServiceInterface $regionService,
+        private readonly GroupedByPlaceTransformer $groupedByPlaceTransformer,
         int $subEventCap = SubEventCapTransformer::DEFAULT_CAP
     ) {
         $this->compositeTransformer = new CompositeJsonTransformer(
@@ -66,6 +68,6 @@ final class EventTransformer implements JsonTransformer
             $draft = $this->geoInformationTransformer->transform($from['location'], $draft);
         }
 
-        return $draft;
+        return $this->groupedByPlaceTransformer->transform($from, $draft);
     }
 }

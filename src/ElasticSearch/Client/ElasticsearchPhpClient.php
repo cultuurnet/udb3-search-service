@@ -34,6 +34,11 @@ final class ElasticsearchPhpClient implements ElasticSearchClient
         return $this->send(fn () => $this->client->get($params))->asArray();
     }
 
+    public function mget(array $params): array
+    {
+        return $this->send(fn () => $this->client->mget($params))->asArray();
+    }
+
     public function index(array $params): void
     {
         $this->send(fn () => $this->client->index($params));
