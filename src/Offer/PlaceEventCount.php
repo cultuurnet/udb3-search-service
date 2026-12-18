@@ -16,7 +16,9 @@ final class PlaceEventCount implements JsonSerializable
         public readonly array $name,
         public readonly float $latitude,
         public readonly float $longitude,
-        public readonly int $eventCount
+        public readonly int $eventCount,
+        public readonly int $locationEventCount,
+        public readonly int $departureEventCount
     ) {
     }
 
@@ -30,7 +32,10 @@ final class PlaceEventCount implements JsonSerializable
                 'latitude' => $this->latitude,
                 'longitude' => $this->longitude,
             ],
+            // An event whose location is also one of its departure places counts once here, and in both counts below.
             'eventCount' => $this->eventCount,
+            'locationEventCount' => $this->locationEventCount,
+            'departureEventCount' => $this->departureEventCount,
         ];
     }
 }
