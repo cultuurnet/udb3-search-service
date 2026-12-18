@@ -23,13 +23,22 @@ final class JsonDocumentFetcherProvider extends BaseServiceProvider
     {
         $this->add(
             JsonDocumentFetcher::class,
-            fn (): GuzzleJsonDocumentFetcher => new GuzzleJsonDocumentFetcher(
-                new Client($this->httpClientConfig()),
-                $this->get('logger.amqp.udb3'),
-                $this->getTokenGenerator()
-            )
+            function (): GuzzleJsonDocumentFetcher {
+                $fetcher = new GuzzleJsonDocumentFetcher(
+                    new Client($this->httpClientConfig()),
+                    $this->get('logger.amqp.udb3'),
+                    $this->getTokenGenerator()
+                );
+
+                if ($this->parameter('toggles.downgrade_missing_json_document_errors_to_warnings') === true) {
+                    return $fetcher->withMissingDocumentErrorsDowngraded();
+                }
+
+                return $fetcher;
+            }
         );
     }
+
     private function httpClientConfig(): array
     {
         $config = [
