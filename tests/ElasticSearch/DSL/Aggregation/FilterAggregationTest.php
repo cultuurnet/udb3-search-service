@@ -29,4 +29,17 @@ final class FilterAggregationTest extends TestCase
             $aggregation->toArray()
         );
     }
+
+    /**
+     * @test
+     */
+    public function it_leaves_out_the_sub_aggregations_when_there_are_none(): void
+    {
+        $aggregation = new FilterAggregation(new ExistsQuery('geo_point'));
+
+        $this->assertSame(
+            ['filter' => ['exists' => ['field' => 'geo_point']]],
+            $aggregation->toArray()
+        );
+    }
 }

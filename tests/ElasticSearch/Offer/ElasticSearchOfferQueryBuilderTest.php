@@ -37,6 +37,7 @@ use CultuurNet\UDB3\Search\SortOrder;
 use CultuurNet\UDB3\Search\Start;
 use CultuurNet\UDB3\Search\UnsupportedParameterValue;
 use InvalidArgumentException;
+use LogicException;
 
 final class ElasticSearchOfferQueryBuilderTest extends AbstractElasticSearchQueryBuilderTest
 {
@@ -4473,14 +4474,155 @@ final class ElasticSearchOfferQueryBuilderTest extends AbstractElasticSearchQuer
                 'match_all' => (object)[],
             ],
             'aggregations' => [
-                'eventsGroupedByPlace' => [
-                    'filter' => [
-                        'exists' => ['field' => 'geo_point'],
+                'eventsGroupedByPlace' => $this->eventsGroupedByPlaceAggregation(['match_all' => (object)[]]),
+            ],
+        ];
+
+        $this->assertEquals($expectedQueryArray, $builder->build());
+    }
+
+    /**
+     * @test
+     */
+    public function it_should_apply_the_geo_filters_to_the_location_and_the_departure_places_when_grouping_by_place(): void
+    {
+        $builder = (new ElasticSearchOfferQueryBuilder())
+            ->withGroupByPlace(50)
+            ->withRegionFilter('geoshapes', new RegionId('gem-leuven'))
+            ->withGeoBoundsFilter(
+                new GeoBoundsParameters(
+                    new Coordinates(new Latitude(50.9), new Longitude(4.8)),
+                    new Coordinates(new Latitude(50.8), new Longitude(4.6))
+                )
+            );
+
+        // One bool in one nested query, so both filters have to match the same place of the event.
+        $placeFilter = [
+            'bool' => [
+                'filter' => [
+                    [
+                        'geo_shape' => [
+                            'groupedByPlace.geo_point' => [
+                                'indexed_shape' => [
+                                    'index' => 'geoshapes',
+                                    'id' => 'gem-leuven',
+                                    'path' => 'location',
+                                ],
+                                'relation' => 'intersects',
+                            ],
+                        ],
                     ],
+                    [
+                        'geo_bounding_box' => [
+                            'groupedByPlace.geo_point' => [
+                                'top_left' => ['lat' => 50.9, 'lon' => 4.6],
+                                'bottom_right' => ['lat' => 50.8, 'lon' => 4.8],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        $expectedQueryArray = [
+            '_source' => ['@id', '@type', 'originalEncodedJsonLd', 'regions', 'typicalAgeRange', 'birthdateRange'],
+            'from' => 0,
+            'size' => 0,
+            'query' => [
+                'bool' => [
+                    'must' => [
+                        ['match_all' => (object)[]],
+                    ],
+                    'filter' => [
+                        [
+                            'nested' => [
+                                'path' => 'groupedByPlace',
+                                'query' => $placeFilter,
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            'aggregations' => [
+                'eventsGroupedByPlace' => $this->eventsGroupedByPlaceAggregation($placeFilter),
+            ],
+        ];
+
+        $this->assertEquals($expectedQueryArray, $builder->build());
+    }
+
+    /**
+     * @test
+     */
+    public function it_should_apply_a_single_geo_filter_without_a_bool_when_grouping_by_place(): void
+    {
+        $builder = (new ElasticSearchOfferQueryBuilder())
+            ->withGroupByPlace(50)
+            ->withGeoDistanceFilter(
+                new GeoDistanceParameters(
+                    new Coordinates(new Latitude(50.88), new Longitude(4.7)),
+                    new ElasticSearchDistance('10km')
+                )
+            );
+
+        $placeFilter = [
+            'geo_distance' => [
+                'distance' => '10km',
+                'groupedByPlace.geo_point' => ['lat' => 50.88, 'lon' => 4.7],
+            ],
+        ];
+
+        $expectedQueryArray = [
+            '_source' => ['@id', '@type', 'originalEncodedJsonLd', 'regions', 'typicalAgeRange', 'birthdateRange'],
+            'from' => 0,
+            'size' => 0,
+            'query' => [
+                'bool' => [
+                    'must' => [
+                        ['match_all' => (object)[]],
+                    ],
+                    'filter' => [
+                        [
+                            'nested' => [
+                                'path' => 'groupedByPlace',
+                                'query' => $placeFilter,
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            'aggregations' => [
+                'eventsGroupedByPlace' => $this->eventsGroupedByPlaceAggregation($placeFilter),
+            ],
+        ];
+
+        $this->assertEquals($expectedQueryArray, $builder->build());
+    }
+
+    /**
+     * @test
+     */
+    public function it_should_refuse_to_group_by_place_after_a_geo_filter_on_the_location(): void
+    {
+        $builder = (new ElasticSearchOfferQueryBuilder())
+            ->withRegionFilter('geoshapes', new RegionId('gem-leuven'));
+
+        $this->expectException(LogicException::class);
+
+        $builder->withGroupByPlace(50);
+    }
+
+    private function eventsGroupedByPlaceAggregation(array $placeFilter): array
+    {
+        return [
+            'nested' => ['path' => 'groupedByPlace'],
+            'aggregations' => [
+                'matchingPlaces' => [
+                    'filter' => $placeFilter,
                     'aggregations' => [
                         'places' => [
                             'terms' => [
-                                'field' => 'location.mainId.keyword',
+                                'field' => 'groupedByPlace.id',
                                 'size' => 50,
                                 'exclude' => ['00000000-0000-0000-0000-000000000000'],
                             ],
@@ -4488,19 +4630,31 @@ final class ElasticSearchOfferQueryBuilderTest extends AbstractElasticSearchQuer
                                 'place' => [
                                     'top_hits' => [
                                         'size' => 1,
-                                        '_source' => ['location.@id', 'location.name', 'geo_point'],
+                                        '_source' => [
+                                            'groupedByPlace.@id',
+                                            'groupedByPlace.name',
+                                            'groupedByPlace.geo_point',
+                                        ],
+                                    ],
+                                ],
+                                'locations' => [
+                                    'filter' => [
+                                        'term' => ['groupedByPlace.roles' => 'location'],
+                                    ],
+                                ],
+                                'departures' => [
+                                    'filter' => [
+                                        'term' => ['groupedByPlace.roles' => 'departure'],
                                     ],
                                 ],
                             ],
                         ],
                         'totalPlaces' => [
-                            'cardinality' => ['field' => 'location.mainId.keyword'],
+                            'cardinality' => ['field' => 'groupedByPlace.id'],
                         ],
                     ],
                 ],
             ],
         ];
-
-        $this->assertEquals($expectedQueryArray, $builder->build());
     }
 }

@@ -1659,8 +1659,8 @@ final class OfferSearchControllerTest extends TestCase
                 new EventsGroupedByPlace(
                     31,
                     ...array_merge(
-                        array_fill(0, 20, new PlaceEventCount('https://io.uitdatabank.be/place/skipped', [], 50.0, 4.0, 9)),
-                        [new PlaceEventCount('https://io.uitdatabank.be/place/a', [], 50.88, 4.7, 8)]
+                        array_fill(0, 20, new PlaceEventCount('https://io.uitdatabank.be/place/skipped', [], 50.0, 4.0, 9, 9, 0)),
+                        [new PlaceEventCount('https://io.uitdatabank.be/place/a', [], 50.88, 4.7, 7, 6, 2)]
                     )
                 )
             );
@@ -1678,13 +1678,51 @@ final class OfferSearchControllerTest extends TestCase
                         '@id' => 'https://io.uitdatabank.be/place/a',
                         'name' => [],
                         'geo' => ['latitude' => 50.88, 'longitude' => 4.7],
-                        'eventCount' => 8,
+                        'eventCount' => 7,
+                        'locationEventCount' => 6,
+                        'departureEventCount' => 2,
                     ],
                 ],
             ],
             Json::decodeAssociatively((string) $response->getBody())
         );
         $this->assertStringContainsString('"name":{}', (string) $response->getBody());
+    }
+
+    /**
+     * @test
+     */
+    public function it_groups_events_by_place_before_applying_the_geo_filters(): void
+    {
+        $request = $this->getSearchRequestWithQueryParameters([
+            'coordinates' => '50.88,4.70',
+            'distance' => '5km',
+            'disableDefaultFilters' => true,
+        ]);
+
+        // The other order would throw, because the geo filters must also match on the departure places.
+        $expectedQueryBuilder = $this->queryBuilder
+            ->withGroupByPlace(30)
+            ->withGeoDistanceFilter(
+                new GeoDistanceParameters(
+                    new Coordinates(new Latitude(50.88), new Longitude(4.70)),
+                    new MockDistance('5km')
+                )
+            );
+
+        $this->searchService->expects($this->once())
+            ->method('groupEventsByPlace')
+            ->with(
+                $this->callback(
+                    function (OfferQueryBuilderInterface $actualQueryBuilder) use ($expectedQueryBuilder): bool {
+                        $this->assertEquals($expectedQueryBuilder->build(), $actualQueryBuilder->build());
+                        return true;
+                    }
+                )
+            )
+            ->willReturn(new EventsGroupedByPlace(0));
+
+        $this->controller->eventsGroupedByPlace(new ApiRequest($request));
     }
 
     /**
