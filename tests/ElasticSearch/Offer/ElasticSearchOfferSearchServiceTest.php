@@ -228,41 +228,57 @@ final class ElasticSearchOfferSearchServiceTest extends TestCase
             ],
             'aggregations' => [
                 'eventsGroupedByPlace' => [
-                    'doc_count' => 12,
-                    'places' => [
-                        'buckets' => [
-                            $this->placeBucket('a', ['nl' => 'Het Depot'], 8),
-                            $this->placeBucket('b', null, 4),
+                    'doc_count' => 20,
+                    'matchingPlaces' => [
+                        'doc_count' => 13,
+                        'places' => [
+                            'buckets' => [
+                                $this->placeBucket('a', ['nl' => 'Het Depot'], 8, 7, 1),
+                                $this->placeBucket('s', null, 4, 0, 4),
+                                // An event whose location is also one of its departure places counts once.
+                                $this->placeBucket('c', null, 1, 1, 1),
+                            ],
                         ],
+                        'totalPlaces' => ['value' => 3],
                     ],
-                    'totalPlaces' => ['value' => 2],
                 ],
             ],
         ]);
 
         $expected = new EventsGroupedByPlace(
-            2,
-            new PlaceEventCount('https://io.uitdatabank.be/place/a', ['nl' => 'Het Depot'], 50.88, 4.7, 8),
-            new PlaceEventCount('https://io.uitdatabank.be/place/b', [], 50.88, 4.7, 4)
+            3,
+            new PlaceEventCount('https://io.uitdatabank.be/place/a', ['nl' => 'Het Depot'], 50.88, 4.7, 8, 7, 1),
+            new PlaceEventCount('https://io.uitdatabank.be/place/s', [], 50.88, 4.7, 4, 0, 4),
+            new PlaceEventCount('https://io.uitdatabank.be/place/c', [], 50.88, 4.7, 1, 1, 1)
         );
 
         $this->assertEquals($expected, $this->singleTypeService->groupEventsByPlace($queryBuilder));
     }
 
-    private function placeBucket(string $placeId, ?array $name, int $eventCount): array
-    {
-        $location = ['@id' => 'https://io.uitdatabank.be/place/' . $placeId];
+    private function placeBucket(
+        string $placeId,
+        ?array $name,
+        int $docCount,
+        int $locationEventCount,
+        int $departureEventCount
+    ): array {
+        $place = [
+            '@id' => 'https://io.uitdatabank.be/place/' . $placeId,
+            'geo_point' => ['lat' => 50.88, 'lon' => 4.7],
+        ];
         if ($name !== null) {
-            $location['name'] = $name;
+            $place['name'] = $name;
         }
 
         return [
             'key' => $placeId,
-            'doc_count' => $eventCount,
+            'doc_count' => $docCount,
+            'locations' => ['doc_count' => $locationEventCount],
+            'departures' => ['doc_count' => $departureEventCount],
             'place' => [
                 'hits' => [
                     'hits' => [
-                        ['_source' => ['location' => $location, 'geo_point' => ['lat' => 50.88, 'lon' => 4.7]]],
+                        ['_source' => $place],
                     ],
                 ],
             ],
