@@ -9,6 +9,8 @@ use DateTimeInterface;
 use Cake\Chronos\Chronos;
 use CultuurNet\UDB3\Search\ElasticSearch\PathEndIdUrlParser;
 use CultuurNet\UDB3\Search\ElasticSearch\Region\RegionServiceInterface;
+use CultuurNet\UDB3\Search\ElasticSearch\Client\ElasticSearchClient;
+use CultuurNet\UDB3\Search\ElasticSearch\JsonDocument\Properties\GroupedByPlaceTransformer;
 use CultuurNet\UDB3\Search\ElasticSearch\SimpleArrayLogger;
 use CultuurNet\UDB3\Search\Json;
 use CultuurNet\UDB3\Search\JsonDocument\JsonTransformerPsrLogger;
@@ -41,6 +43,12 @@ final class EventTransformerTest extends TestCase
             ),
             new PathEndIdUrlParser(),
             $this->regionService,
+            new GroupedByPlaceTransformer(
+                $this->createMock(ElasticSearchClient::class),
+                'udb3_core_read',
+                'udb3_core_write',
+                new PathEndIdUrlParser()
+            ),
             9900
         );
     }
@@ -860,6 +868,12 @@ final class EventTransformerTest extends TestCase
             new JsonTransformerPsrLogger($this->simpleArrayLogger),
             new PathEndIdUrlParser(),
             $this->regionService,
+            new GroupedByPlaceTransformer(
+                $this->createMock(ElasticSearchClient::class),
+                'udb3_core_read',
+                'udb3_core_write',
+                new PathEndIdUrlParser()
+            ),
             5
         );
 
