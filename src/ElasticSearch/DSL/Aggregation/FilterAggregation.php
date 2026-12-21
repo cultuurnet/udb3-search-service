@@ -13,18 +13,22 @@ final class FilterAggregation implements BuilderInterface
      */
     public function __construct(
         private readonly BuilderInterface $filter,
-        private readonly array $aggregations
+        private readonly array $aggregations = []
     ) {
     }
 
     public function toArray(): array
     {
-        return [
-            'filter' => $this->filter->toArray(),
-            'aggregations' => array_map(
+        $aggregation = ['filter' => $this->filter->toArray()];
+
+        // Elasticsearch refuses an empty list of sub-aggregations.
+        if ($this->aggregations !== []) {
+            $aggregation['aggregations'] = array_map(
                 static fn (BuilderInterface $subAggregation): array => $subAggregation->toArray(),
                 $this->aggregations
-            ),
-        ];
+            );
+        }
+
+        return $aggregation;
     }
 }
