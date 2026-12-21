@@ -151,7 +151,8 @@ final class OfferSearchController
 
         // A terms aggregation has no offset, so it returns every place up to the end of the page and the places
         // before the page are dropped here.
-        $queryBuilder = $this->createQueryBuilder($request)->withGroupByPlace($start + $limit);
+        // withGroupByPlace() comes before the filters, so the geo filters also match on the departure places.
+        $queryBuilder = $this->createQueryBuilder($request, $this->queryBuilder->withGroupByPlace($start + $limit));
         $eventsGroupedByPlace = $this->searchService->groupEventsByPlace($queryBuilder);
 
         $pagedCollection = new PagedCollection(
@@ -164,9 +165,11 @@ final class OfferSearchController
         return ResponseFactory::jsonLd($pagedCollection->jsonSerialize());
     }
 
-    private function createQueryBuilder(ApiRequest $request): OfferQueryBuilderInterface
-    {
-        $queryBuilder = $this->queryBuilder;
+    private function createQueryBuilder(
+        ApiRequest $request,
+        ?OfferQueryBuilderInterface $queryBuilder = null
+    ): OfferQueryBuilderInterface {
+        $queryBuilder ??= $this->queryBuilder;
 
         if ($this->consumer->getId() && $queryBuilder instanceof ElasticSearchOfferQueryBuilder) {
             $queryBuilder = $queryBuilder->withShardPreference('consumer_' . $this->consumer->getId());

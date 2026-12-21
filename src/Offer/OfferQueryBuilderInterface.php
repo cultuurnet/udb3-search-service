@@ -194,6 +194,9 @@ interface OfferQueryBuilderInterface extends QueryBuilder
     /**
      * An event counts for its location and for each of its departure places. The places are sorted on the events that
      * take place there plus the events that depart from there.
+     *
+     * Call it before the geo filters: those then match an event when its location or one of its departure places lies
+     * in the area, and only the places in the area are counted.
      */
     public function withGroupByPlace(int $numberOfPlaces): OfferQueryBuilderInterface;
 

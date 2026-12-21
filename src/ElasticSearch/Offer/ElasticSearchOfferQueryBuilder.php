@@ -40,11 +40,16 @@ use CultuurNet\UDB3\Search\Region\RegionId;
 use CultuurNet\UDB3\Search\SortBuilders;
 use CultuurNet\UDB3\Search\SortOrder;
 use DateTimeImmutable;
+use LogicException;
+use CultuurNet\UDB3\Search\ElasticSearch\DSL\BuilderInterface;
 use CultuurNet\UDB3\Search\ElasticSearch\DSL\Query\Compound\BoolClause;
+use CultuurNet\UDB3\Search\ElasticSearch\DSL\Query\Compound\BoolQuery;
 use CultuurNet\UDB3\Search\ElasticSearch\DSL\Query\FullText\MatchQuery;
 use CultuurNet\UDB3\Search\ElasticSearch\DSL\Query\Geo\GeoBoundingBoxQuery;
 use CultuurNet\UDB3\Search\ElasticSearch\DSL\Query\Geo\GeoDistanceQuery;
 use CultuurNet\UDB3\Search\ElasticSearch\DSL\Query\Geo\GeoShapeQuery;
+use CultuurNet\UDB3\Search\ElasticSearch\DSL\Query\Joining\NestedQuery;
+use CultuurNet\UDB3\Search\ElasticSearch\DSL\Query\MatchAllQuery;
 use CultuurNet\UDB3\Search\ElasticSearch\DSL\Query\TermLevel\RangeQuery;
 use CultuurNet\UDB3\Search\ElasticSearch\DSL\Query\TermLevel\TermQuery;
 use CultuurNet\UDB3\Search\ElasticSearch\DSL\Sort\GeoDistanceSort;
@@ -66,6 +71,22 @@ final class ElasticSearchOfferQueryBuilder extends AbstractElasticSearchQueryBui
      * @see https://www.elastic.co/guide/en/elasticsearch/reference/current/search-aggregations-bucket-terms-aggregation.html#search-aggregations-bucket-terms-aggregation-size
      */
     private ?int $aggregationSize;
+
+    /**
+     * Set by withGroupByPlace(). The aggregation itself is added in build(), because it needs the geo filters that
+     * come after it.
+     */
+    private ?int $numberOfGroupedPlaces = null;
+
+    /**
+     * The geo filters on the places in groupedByPlace, used when grouping by place. They have to match the same place,
+     * so build() adds them together as one nested query.
+     *
+     * @var BuilderInterface[]
+     */
+    private array $groupedPlaceGeoFilters = [];
+
+    private bool $hasLocationGeoFilter = false;
 
     public function __construct(int $aggregationSize = null)
     {
@@ -369,41 +390,58 @@ final class ElasticSearchOfferQueryBuilder extends AbstractElasticSearchQueryBui
         string $regionIndexName,
         RegionId $regionId
     ): self {
-        $geoShapeQuery = new GeoShapeQuery(
-            field: 'geo',
-            id: $regionId->toString(),
-            index: $regionIndexName,
-            path: 'location'
+        return $this->withGeoFilter(
+            fn (string $field): GeoShapeQuery => new GeoShapeQuery(
+                field: $field,
+                id: $regionId->toString(),
+                index: $regionIndexName,
+                path: 'location'
+            ),
+            'geo'
         );
-
-        $c = $this->getClone();
-        $c->boolQuery->add($geoShapeQuery, BoolClause::Filter);
-        return $c;
     }
 
     public function withGeoDistanceFilter(GeoDistanceParameters $geoDistanceParameters): self
     {
-        $geoDistanceQuery = new GeoDistanceQuery(
-            'geo_point',
-            ElasticSearchDistance::fromDistance($geoDistanceParameters->getMaximumDistance()),
-            $geoDistanceParameters->getCoordinates()
+        return $this->withGeoFilter(
+            fn (string $field): GeoDistanceQuery => new GeoDistanceQuery(
+                $field,
+                ElasticSearchDistance::fromDistance($geoDistanceParameters->getMaximumDistance()),
+                $geoDistanceParameters->getCoordinates()
+            ),
+            'geo_point'
         );
-
-        $c = $this->getClone();
-        $c->boolQuery->add($geoDistanceQuery, BoolClause::Filter);
-        return $c;
     }
 
     public function withGeoBoundsFilter(GeoBoundsParameters $geoBoundsParameters): self
     {
-        $geoBoundingBoxQuery = new GeoBoundingBoxQuery(
-            'geo_point',
-            $geoBoundsParameters->getNorthWestCoordinates(),
-            $geoBoundsParameters->getSouthEastCoordinates()
+        return $this->withGeoFilter(
+            fn (string $field): GeoBoundingBoxQuery => new GeoBoundingBoxQuery(
+                $field,
+                $geoBoundsParameters->getNorthWestCoordinates(),
+                $geoBoundsParameters->getSouthEastCoordinates()
+            ),
+            'geo_point'
         );
+    }
 
+    /**
+     * When grouping by place, the geo filter goes on the places in groupedByPlace, so an event matches when its
+     * location or one of its departure places lies in the area. Otherwise it goes on the location of the event.
+     *
+     * @param callable(string): BuilderInterface $createQuery Creates the query for the given geo field
+     */
+    private function withGeoFilter(callable $createQuery, string $locationField): self
+    {
         $c = $this->getClone();
-        $c->boolQuery->add($geoBoundingBoxQuery, BoolClause::Filter);
+
+        if ($c->numberOfGroupedPlaces !== null) {
+            $c->groupedPlaceGeoFilters[] = $createQuery('groupedByPlace.geo_point');
+            return $c;
+        }
+
+        $c->hasLocationGeoFilter = true;
+        $c->boolQuery->add($createQuery($locationField), BoolClause::Filter);
         return $c;
     }
 
@@ -613,10 +651,34 @@ final class ElasticSearchOfferQueryBuilder extends AbstractElasticSearchQueryBui
 
     public function withGroupByPlace(int $numberOfPlaces): self
     {
+        if ($this->hasLocationGeoFilter) {
+            throw new LogicException(
+                'Call withGroupByPlace() before the geo filters, so they also match on the departure places.'
+            );
+        }
+
         $c = $this->getClone();
+        $c->numberOfGroupedPlaces = $numberOfPlaces;
 
         // The response only lists places, so fetching the matching events would be wasted work.
         $c->search->setSize(0);
+
+        return $c;
+    }
+
+    public function build(): array
+    {
+        if ($this->numberOfGroupedPlaces === null) {
+            return parent::build();
+        }
+
+        $c = $this->getClone();
+        $placeFilter = $c->createFilter($c->groupedPlaceGeoFilters);
+
+        // All geo filters in one nested query, so an event only matches when one of its places lies in every area.
+        if ($c->groupedPlaceGeoFilters !== []) {
+            $c->boolQuery->add(new NestedQuery('groupedByPlace', $placeFilter), BoolClause::Filter);
+        }
 
         // groupedByPlace holds the location and the departure places of each event, see GroupedByPlaceTransformer.
         // Only places with coordinates are in it, because a place without them can't be shown on the map.
@@ -625,27 +687,66 @@ final class ElasticSearchOfferQueryBuilder extends AbstractElasticSearchQueryBui
             aggregation: new NestedAggregation(
                 path: 'groupedByPlace',
                 aggregations: [
-                    // An event has one entry per place, with all its roles, so the number of entries in a bucket is
-                    // the number of events on that place. The places are sorted on that number.
-                    'places' => new TermsAggregation(
-                        field: 'groupedByPlace.id',
-                        size: $numberOfPlaces,
-                        exclude: [self::NIL_LOCATION_ID],
+                    // The same geo filters again, so only the places in the area are counted and returned.
+                    'matchingPlaces' => new FilterAggregation(
+                        filter: $placeFilter,
                         aggregations: [
-                            'place' => new TopHitsAggregation(
-                                size: 1,
-                                source: ['groupedByPlace.@id', 'groupedByPlace.name', 'groupedByPlace.geo_point']
+                            // An event has one entry per place, with all its roles, so the number of entries in a
+                            // bucket is the number of events on that place. The places are sorted on that number.
+                            'places' => new TermsAggregation(
+                                field: 'groupedByPlace.id',
+                                size: $this->numberOfGroupedPlaces,
+                                exclude: [self::NIL_LOCATION_ID],
+                                aggregations: [
+                                    'place' => new TopHitsAggregation(
+                                        size: 1,
+                                        source: [
+                                            'groupedByPlace.@id',
+                                            'groupedByPlace.name',
+                                            'groupedByPlace.geo_point',
+                                        ]
+                                    ),
+                                    'locations' => new FilterAggregation(
+                                        new TermQuery('groupedByPlace.roles', 'location')
+                                    ),
+                                    'departures' => new FilterAggregation(
+                                        new TermQuery('groupedByPlace.roles', 'departure')
+                                    ),
+                                ]
                             ),
-                            'locations' => new FilterAggregation(new TermQuery('groupedByPlace.roles', 'location')),
-                            'departures' => new FilterAggregation(new TermQuery('groupedByPlace.roles', 'departure')),
+                            'totalPlaces' => new CardinalityAggregation(field: 'groupedByPlace.id'),
                         ]
                     ),
-                    'totalPlaces' => new CardinalityAggregation(field: 'groupedByPlace.id'),
                 ]
             )
         );
 
-        return $c;
+        return $c->buildWithoutGrouping();
+    }
+
+    private function buildWithoutGrouping(): array
+    {
+        return parent::build();
+    }
+
+    /**
+     * @param BuilderInterface[] $filters
+     */
+    private function createFilter(array $filters): BuilderInterface
+    {
+        if ($filters === []) {
+            return new MatchAllQuery();
+        }
+
+        if (count($filters) === 1) {
+            return $filters[0];
+        }
+
+        $boolQuery = new BoolQuery();
+        foreach ($filters as $filter) {
+            $boolQuery->add($filter, BoolClause::Filter);
+        }
+        return $boolQuery;
     }
 
     public function withGroupByProductionId(): self
