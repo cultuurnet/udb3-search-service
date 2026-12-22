@@ -179,6 +179,19 @@ A box number doesn't count as an address, so a block of flats counts once.
 
 Addresses have no count. The query treats them as a street with one address, so they keep the order of their text score. Giving them the count of their street would need a second pass over the CSVs (about 1.5 minutes per import) and barely changed the order on real data.
 
+### Nearby first
+
+With `coordinates`, the user's location as `lat,lon`, the closest suggestion comes first. It only changes the order, nothing is left out, so unlike on `/events` there is no `distance`.
+
+The score is multiplied by `1 + 2 × gauss`, where the gauss is 1 on the user's location and 0.5 at 10 km. So the closest suggestion gets at most three times its score, and one far away keeps its own score:
+
+- `lentedreef` for a user in Kessel-Lo shows Lentedreef, 3010 Kessel-Lo (27 addresses) above the one in Menen (49).
+- `bisschoppenhof` for a user in Antwerp still shows Bisschoppenhof, 3150 Haacht above Bisschoppenhoflaan, 2100 Deurne, because the exact name counts for more.
+
+The 10 km was tried on all of Belgium. At 2 km a Stationsstraat in the next village got no boost for a user in Kessel-Lo. At 25 km the Markt in Temse came above the one in Ekeren, which is much closer, for a user in Antwerp.
+
+A municipality and a sub-municipality count from their `location`, the average point of their addresses.
+
 ### regions
 
 A municipality and a sub-municipality are an area, so their `searchFilter` is their region and not a coordinate. The region comes from the same list Search API 3 uses for its region facets (`facet_mapping_regions.php` from https://github.com/cultuurnet/geojson-data), so it matches the regions of events and places.
